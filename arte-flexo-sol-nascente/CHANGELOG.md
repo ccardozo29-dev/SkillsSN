@@ -1,5 +1,8 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.13.1 – 30/11/2026
+- Roteiro da emenda: só o corte na emenda da repetição (início e fim do fechamento) é problema; corte nas bordas da largura do papel é permitido, inclusive em logomarca.
+
 ## v1.13.0 – 30/11/2026
 - E-mail da rotina de verificação da prova: na sugestão REPROVAR, anexar imagens com as diferenças circuladas em vermelho (APROVAR continua sem anexo).
 - `verificar_prova.py`: novas funções `emenda()` (confere se o que passa da linha de início do módulo continua no fim; acha elemento cortado na emenda, como a palmeira do 23548 e o "R" do 23549), `destaque_emenda()` (imagem com repetição de imagem, como imprime na emenda e prova x nossa arte) e `destaque()` (recorte da sobreposição com as manchas circuladas).
