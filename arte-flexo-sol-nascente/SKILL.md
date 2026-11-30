@@ -344,8 +344,8 @@ A cadeia é aprovada = vetorial = clicheria: conferir aprovada x vetorial (passo
    - `r['iguais']` não vazio = a referência já existe: **REPROVAR** e dizer onde (ex. "Clichê 2060 RUBI", "Produto P02461 PAPEL SEDA RUBI"). Pedir para dar outro nome à arte (ex. com o ano ou a coleção) antes de aprovar o clichê, ou, se for a mesma arte, tratar como reimpressão com o clichê que já existe.
    - `r['parecidas']` (um nome contém o outro, ex. "GROWFIT" x "GROWFIT 2026") não muda a sugestão: listar no e-mail em "Confirmar antes de aprovar" para conferir que é mesmo arte nova e que o nome distingue das anteriores.
    - Nenhuma: dizer no relatório "Referência nova: não existe em Produtos nem em Clichês".
-1. Baixar com `verificar_prova.baixar(pedido, pasta)` (baixa as três artes; usa `teamdesk.py` da skill teamdesk-sol-nascente; `TEAMDESK_TOKEN` do documento do Projeto). CDR é convertido com o LibreOffice (`soffice`); a arte costuma estar no canto superior esquerdo da página 2: usar `recorte_mm=(0, 0, comprimento, largura)` do formato do item (ex. 30x70 → `(0, 0, 700, 300)`). Arte em tinta branca é pintada de preto para enxergar.
-2. `quadro()` acha o módulo na prova; `info()` recorta o quadro de informações: **ler** cores, tamanho da embalagem, área impressa, modo de impressão, pistas x imagens. O fechamento se confere pelo **tamanho da embalagem** (ex. `300 x 330 mm`, `300 x 420 mm`), não pelo campo cilindro/fechamento (regra do usuário, 25/11/2026).
+1. Baixar com `verificar_prova.baixar(pedido, pasta)` (baixa as três artes; usa `teamdesk.py` da skill teamdesk-sol-nascente; `TEAMDESK_TOKEN` do documento do Projeto). CDR é convertido com o LibreOffice (`soffice`); a arte costuma estar no canto superior esquerdo da página 2: usar `recorte_mm=(0, 0, comprimento, largura)` do formato do item (ex. 30x70 → `(0, 0, 700, 300)`). Arte em tinta branca é pintada de preto para enxergar. **Cor clara** (ex. 7407 C dourado no DULCE RAMONA PALMEIRA, 23548): se a máscara da `nossa_pdf()` sair vazia (`tinta_nossa_mm2` = 0), renderizar a página 2 do PDF original com `pdftoppm -gray` a 4 px/mm e usar limiar 215.
+2. `quadro(prova, fechamento_mm)` acha o módulo na prova (passar o fechamento do pedido, 330 ou 420: sem ele a função pode pegar uma linha da repetição de imagem, como no 23549, que deu 453 mm; conferir que `alt_mm` bate com o fechamento); `info()` recorta o quadro de informações: **ler** cores, tamanho da embalagem, área impressa, modo de impressão, pistas x imagens. O fechamento se confere pelo **tamanho da embalagem** (ex. `300 x 330 mm`, `300 x 420 mm`), não pelo campo cilindro/fechamento (regra do usuário, 25/11/2026).
 3. `mascara_prova()` + `nossa_pdf()` + `comparar()` (`periodo=True` no corte aleatório: a prova é um módulo que se repete; `periodo=False` no corte individual). Olhar a sobreposição (`recortes()` para ampliar): cinza = igual, vermelho = só na nossa, azul = só na prova. Franjas de 1 px são normais (JPG). As legendas e cotas da prova podem aparecer em azul.
 3b. **Repetições iguais entre si** (regra do usuário, 24/11/2026): toda repetição de um elemento tem que ser idêntica às outras, na cor e no desenho. Rodar `repeticoes(prova, q, n_cores, saida)` e **olhar** a imagem `saida` (padrão | repetição, piores primeiro). Qualquer elemento que destoa dos iguais a ele é falha da clicheria, mesmo que pequeno: ex. no RUBI 2026 (23311) uma faceta do diamante saiu em dourado (133 C) em vez de vermelho (Warm Red C) numa coluna, o que vai para os dois clichês (dourado com faceta a mais, vermelho com faceta a menos). A comparação com a nossa arte (passo 3) não pega isso, porque a cor some na máscara e a diferença é pequena perto da arte toda. `suspeitos` não vazio = olhar; confirmado = REPROVAR. Ampliar também à mão alguns elementos de cada cor (`lado_a_lado`) comparando com a nossa arte. Em prova grande e cheia de elementos pequenos a função demora (~4 min no 500x420). Tinta branca (simulada em cinza claro): `limiar=20`. A função só compara repetições na mesma orientação; no corte individual com o logo repetido girado (ex. 23337, dois logos a 180°), girar um sobre o outro, alinhar e comparar à mão (nenhuma mancha só num dos dois).
 4. Arte aprovada x nossa arte: `aprovada(d['aprovada'], pasta_separada)` (devolve `tipo` 'captura' ou 'pdf' e a imagem da ficha).
@@ -363,10 +363,10 @@ A cadeia é aprovada = vetorial = clicheria: conferir aprovada x vetorial (passo
    - todos os elementos presentes, sem sobrar nada (`faltando_na_prova` / `sobrando_na_prova` vazios), mesma posição, sem espelhamento (`orientacao` sem `_espelho`);
    - mesmo peso de traço e mesma fonte: `tinta_prova_mm2` perto de `tinta_nossa_mm2` (diferença acima de uns 15% = olhar de perto; no 23337 a prova tinha ~58% da tinta: textos refeitos com outra fonte → não aprovar);
    - margem de 1 mm na largura (área impressa = largura − 2 mm quando a arte vai até a borda);
-   - emenda: no corte aleatório, nenhum elemento cortado na emenda (tinta da prova começa e termina com folga nas pontas do fechamento);
+   - emenda: no corte aleatório, nenhum elemento cortado na emenda. Rodar `emenda(prova, q)`: compara o que a "repetição de imagem" (acima do quadro) mostra logo antes da linha de início com o fim do módulo; `cortes` não vazio = um elemento passa da linha de início e não continua no fim do módulo, então sai cortado na impressão (ex. palmeira no 23548, curva do "R" no 23549, 30/11/2026): olhar a imagem de `destaque_emenda()` e, confirmado, REPROVAR pedindo à clicheria para corrigir a emenda;
    - campos do quadro de informações: modo de impressão **Externa** (papel; "Interna" costuma ser espelhado: confirmar). **Ignorar** (não citar no relatório nem no e-mail; regra do usuário, 25/11/2026): código do cliente "XXX", substrato "PIG BRANCO" (ou "xxx") e o campo cilindro/fechamento (ex. "300mm / 288mm", "420 / 411 mm"), que vem padrão da Clicheart; o fechamento vale pelo tamanho da embalagem;
    - traços e textos muito finos (abaixo de ~0,15 mm) e afinamento ou engrossamento feito pela clicheria.
-6. Resultado: sugestão **APROVAR** ou **REPROVAR** (regra do usuário, 24/11/2026). APROVAR quando a arte aprovada pelo cliente, a nossa arte e a prova conferem entre si; o que só precisa ser confirmado com a clicheria ou o comercial vai na explicação, em "Confirmar antes de aprovar". REPROVAR quando a prova diverge (elemento faltando ou sobrando, uma repetição diferente das outras (ex. parte de um elemento com a cor trocada), fonte ou peso de traço diferente, tamanho ou cor errados, espelhada) ou quando a nossa arte não é a que o cliente aprovou (outra versão, elemento, medida ou cor), ou quando a referência já existe em Produtos ou Clichês (passo 0), e dizer o que corrigir (com a clicheria ou na nossa arte). Gerar imagem lado a lado quando houver divergência visual. Não alterar nada no TeamDesk sem pedido do usuário (o campo "Clichê aprovado" às vezes já vem marcado: avisar se a sugestão for REPROVAR).
+6. Resultado: sugestão **APROVAR** ou **REPROVAR** (regra do usuário, 24/11/2026). APROVAR quando a arte aprovada pelo cliente, a nossa arte e a prova conferem entre si; o que só precisa ser confirmado com a clicheria ou o comercial vai na explicação, em "Confirmar antes de aprovar". REPROVAR quando a prova diverge (elemento faltando ou sobrando, uma repetição diferente das outras (ex. parte de um elemento com a cor trocada), fonte ou peso de traço diferente, tamanho ou cor errados, espelhada) ou quando a nossa arte não é a que o cliente aprovou (outra versão, elemento, medida ou cor), ou quando a referência já existe em Produtos ou Clichês (passo 0), e dizer o que corrigir (com a clicheria ou na nossa arte). Quando houver divergência, gerar **imagem com a diferença circulada** para anexar ao e-mail (regra do usuário, 30/11/2026): `destaque_emenda(prova, q, saida, titulo, elemento, sobreposicao)` para corte na emenda (painéis: repetição de imagem, como imprime na emenda, prova x nossa arte); `destaque(sobreposicao, saida, titulo, recorte, cor)` para elemento faltando (vermelho) ou sobrando (azul); `lado_a_lado()` para os demais casos (ex. repetição diferente das outras, aprovada x nossa). Olhar a imagem antes de mandar: o círculo tem que estar na diferença. Não alterar nada no TeamDesk sem pedido do usuário (o campo "Clichê aprovado" às vezes já vem marcado: avisar se a sugestão for REPROVAR).
    Formato de cada pedido no relatório (e no e-mail da rotina):
    ```
    Pedido: I202611-23506
@@ -377,7 +377,7 @@ A cadeia é aprovada = vetorial = clicheria: conferir aprovada x vetorial (passo
 7. Registrar cada verificação no documento do Projeto `claude/verificacoes-clicheria.md` (pedido, revisão do anexo `Arte Clicheria`, data, resultado, resumo). Uma nova revisão da prova (o número entre os `;` do anexo muda) precisa de nova verificação.
 
 ### Rotina agendada (seg a sex, 8h às 18h, de hora em hora)
-Procurar pedidos com `[Situação]="NORMAL" and [Etapa]="Aguardando Clichê" and not IsNull([Arte Aprovada]) and not IsNull([Arte Clicheria])` cuja combinação pedido + revisão da `Arte Clicheria` não esteja em `claude/verificacoes-clicheria.md`. Verificar cada um (roteiro acima, começando pelo passo 0: referência já existe em Produtos ou Clichês), mandar **um e-mail por pedido** pelo Gmail (conector Gmail, `send_message`, enviado da conta ccardozo29@gmail.com) para claudio@solnascentepapeis.com.br, sempre com cópia (cc) para nelly.medeiros@solnascentepapeis.com (regra do usuário, 24/11/2026), com assunto `Arte: <Referência da Arte> Sugestão: APROVAR` (ou REPROVAR) e corpo no formato acima, em texto simples; só depois registrar no documento. A notificação no celular traz uma linha por pedido. Sem pedido novo: terminar sem e-mail nem notificação.
+Procurar pedidos com `[Situação]="NORMAL" and [Etapa]="Aguardando Clichê" and not IsNull([Arte Aprovada]) and not IsNull([Arte Clicheria])` cuja combinação pedido + revisão da `Arte Clicheria` não esteja em `claude/verificacoes-clicheria.md`. Verificar cada um (roteiro acima, começando pelo passo 0: referência já existe em Produtos ou Clichês), mandar **um e-mail por pedido** pelo Gmail (conector Gmail, `send_message`, enviado da conta ccardozo29@gmail.com) para claudio@solnascentepapeis.com.br, sempre com cópia (cc) para nelly.medeiros@solnascentepapeis.com (regra do usuário, 24/11/2026), com assunto `Arte: <Referência da Arte> Sugestão: APROVAR` (ou REPROVAR) e corpo no formato acima, em texto simples. Na sugestão REPROVAR, anexar as imagens com as diferenças circuladas (PNG, campo `attachments` do `send_message` com referência de arquivo `sha256:<hash>:<caminho>`, nome `<Pedido #>_<o que mostra>.png`; regra do usuário, 30/11/2026); APROVAR vai sem anexo. Só depois registrar no documento. A notificação no celular traz uma linha por pedido. Sem pedido novo: terminar sem e-mail nem notificação.
 
 Para usar os scripts numa sessão nova, extrair os blocos de código das skills (fonte: repositório público `github.com/ccardozo29-dev/SkillsSN`):
 ```python
@@ -402,11 +402,13 @@ Ferramentas para o roteiro "Verificar prova da clicheria" da skill. Gera medidas
     d = vp.baixar('I202611-23496', 'pedido_23496')        # dados do pedido + anexos (usa teamdesk.py)
     ref = vp.referencia_existente(d['pedido']['Referência da Arte'], 'I202611-23496')  # já existe em Produtos/Clichês?
     nossa = vp.nossa_pdf(d['vetorial'])                    # PDF da ficha (pág. 2) ou CDR convertido
-    q = vp.quadro(d['clicheria'])                          # quadro do módulo na prova (px) e tamanho em mm
+    q = vp.quadro(d['clicheria'], 330)                     # quadro do módulo na prova (px) e tamanho em mm (fechamento do pedido)
     vp.info(d['clicheria'], q, 'pedido_23496/info')        # recortes do quadro de informações para ler
     prova = vp.mascara_prova(d['clicheria'], q)            # tinta da prova, 4 px/mm
     r = vp.comparar(prova, nossa, 'pedido_23496/sobreposicao.png')
     rr = vp.repeticoes(d['clicheria'], q, 2, 'pedido_23496/repeticoes.png')  # repetições iguais entre si? (n.º de cores)
+    e = vp.emenda(d['clicheria'], q)                         # a emenda fecha? (cortes = elemento cortado)
+    vp.destaque_emenda(d['clicheria'], q, 'pedido_23496/emenda.png', 'Pedido ... · REPROVAR', 'A palmeira aparece inteira...', 'pedido_23496/sobreposicao.png')  # imagem p/ e-mail
     a = vp.aprovada(d['aprovada'], 'pedido_23496/aprovada')  # o que o cliente aprovou (captura ou PDF)
     qa = vp.quadro_aprovada(a['imagem'], 700, 300)         # quadro da arte na captura (comprimento x largura)
     ra = vp.comparar_aprovada(vp.mascara_aprovada(a['imagem'], qa, 700, 300), nossa, 'pedido_23496/aprov_x_nossa.png')
@@ -558,9 +560,11 @@ def nossa_pdf(arquivo, pagina=2, recorte_mm=None, branco=None):
 
 
 # ---------------------------------------------------------------- prova da clicheria
-def quadro(prova):
+def quadro(prova, fechamento_mm=None):
     """Localiza o quadro do módulo (linha escura grossa) na prova JPG a 300 dpi. Devolve dict com o
-    recorte interno em px e o tamanho em mm (largura horizontal x altura vertical da imagem)."""
+    recorte interno em px e o tamanho em mm (largura horizontal x altura vertical da imagem).
+    fechamento_mm (ex. 330, 420): prefere o quadro com essa altura (sem ele, o maior; no 23549 o maior pegou
+    uma linha da repetição de imagem e deu 453 mm)."""
     g = np.array(Image.open(prova).convert('L')).astype(int)
     dark = g < 80
     H, W = dark.shape
@@ -591,6 +595,8 @@ def quadro(prova):
             continue
         x0, x1 = gc[0][1] + 1, gc[1][0] - 1          # as duas primeiras linhas verticais que cruzam a faixa
         area = (x1 - x0) * (y1 - y0)
+        if fechamento_mm:
+            area = -abs((y1 - y0) / px - fechamento_mm)       # o mais perto do fechamento ganha
         if melhor is None or area > melhor[0]:
             melhor = (area, x0, x1, y0, y1)
     _, x0, x1, y0, y1 = melhor
@@ -839,6 +845,166 @@ def lado_a_lado(imagens, saida, largura_px=1600):
         out.paste(im, (0, y)); y += im.height + 20
     out.save(saida)
     return saida
+
+
+
+# ---------------------------------------------------------------- emenda e imagens das diferenças (para o e-mail)
+def _fonte(tam, negrito=False):
+    from PIL import ImageFont
+    for f in (f'/usr/share/fonts/truetype/dejavu/DejaVuSans{"-Bold" if negrito else ""}.ttf',
+              f'/Library/Fonts/Arial{" Bold" if negrito else ""}.ttf', f'C:/Windows/Fonts/arial{"bd" if negrito else ""}.ttf'):
+        if os.path.exists(f):
+            return ImageFont.truetype(f, tam)
+    return ImageFont.load_default()
+
+
+def _caixas(m, area_min, folga, juntar=0):
+    """Retângulos (x0, y0, x1, y1) em volta das manchas de `m` com pelo menos `area_min` px; juntar = distância
+    em px para unir caixas vizinhas num círculo só."""
+    lab, _ = ndimage.label(ndimage.binary_dilation(m, iterations=6))
+    cx = [[s[1].start - folga, s[0].start - folga, s[1].stop + folga, s[0].stop + folga]
+          for s in ndimage.find_objects(lab) if s is not None and m[s].sum() >= area_min]
+    mudou = True
+    while mudou and juntar:
+        mudou = False
+        for i in range(len(cx)):
+            for j in range(i + 1, len(cx)):
+                a, b = cx[i], cx[j]
+                if a[0] - juntar < b[2] and b[0] - juntar < a[2] and a[1] - juntar < b[3] and b[1] - juntar < a[3]:
+                    cx[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]; del cx[j]; mudou = True
+                    break
+            if mudou:
+                break
+    return [tuple(c) for c in cx]
+
+
+def _circular(img, caixas, largura=8):
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(img)
+    for c in caixas:
+        d.ellipse(c, outline=(230, 0, 0), width=largura)
+
+
+def _painel(img, titulo, sub, largura):
+    from PIL import ImageDraw
+    img = img.resize((largura, max(1, round(img.height * largura / img.width))), Image.LANCZOS)
+    out = Image.new('RGB', (largura, img.height + 78), 'white')
+    d = ImageDraw.Draw(out)
+    d.text((0, 4), titulo, fill=(20, 20, 20), font=_fonte(28, True))
+    d.text((0, 42), sub, fill=(70, 70, 70), font=_fonte(21))
+    out.paste(img, (0, 78))
+    return out
+
+
+def _montar(paineis, titulo, saida, largura=1500):
+    from PIL import ImageDraw
+    ps = [_painel(*p, largura) for p in paineis]
+    out = Image.new('RGB', (largura + 80, 100 + sum(p.height + 30 for p in ps)), 'white')
+    ImageDraw.Draw(out).text((40, 24), titulo, fill=(0, 0, 0), font=_fonte(40, True))
+    y = 100
+    for p in ps:
+        out.paste(p, (40, y)); y += p.height + 30
+    out.save(saida, optimize=True)
+    return saida
+
+
+def emenda(prova, q, faixa_mm=30, tol_mm=1.0, min_mm2=4):
+    """Corte aleatório: confere se a emenda fecha. A prova Clicheart mostra acima do quadro a "repetição de imagem";
+    o que aparece logo acima da linha de início do módulo tem que existir também no fim do módulo (dentro do quadro),
+    senão o elemento que cruza a emenda sai cortado (ex. palmeira do DULCE RAMONA PALMEIRA, 23548, e o "R" do
+    DULCE RAMONA CADEIRA, 23549). Devolve dict(fecha, cortes=[dict(x_mm, area_mm2, caixa_px)]); caixa_px em px da
+    prova, relativa a (q['x0'], q['y0'] - faixa)."""
+    px = 300 / 25.4
+    g = np.array(Image.open(prova).convert('L')) < 200
+    f = int(faixa_mm * px)
+    if q['y0'] - f < 0:
+        return dict(fecha=None, cortes=[], obs='a prova não mostra a repetição acima do quadro: conferir a emenda olhando')
+    h = q['y1'] - q['y0']
+    a = g[q['y0'] - f:q['y0'] - 2, q['x0']:q['x1']]
+    # a cópia de cima nem sempre fica a exatamente um módulo (no 23548, 9 px a mais): acha o deslocamento real
+    def iou(p):
+        b = g[q['y0'] - f + p:q['y0'] - 2 + p, q['x0']:q['x1']]
+        return (a & b).sum() / max((a | b).sum(), 1)
+    p = max(range(h - 60, h + 61), key=iou)
+    n = min(a.shape[0], q['y1'] - 3 - (q['y0'] - f + p))         # só as linhas que caem dentro do módulo
+    a = a[:n]
+    b = ndimage.binary_dilation(g[q['y0'] - f + p:q['y0'] - f + p + n, q['x0']:q['x1']], iterations=int(tol_mm * px))
+    falta = a & ~b
+    cortes = []
+    for c in _caixas(falta, min_mm2 * px * px, int(4 * px), juntar=int(14 * px)):
+        area = falta[max(c[1], 0):c[3], max(c[0], 0):c[2]].sum() / px ** 2
+        cortes.append(dict(x_mm=round((c[0] + c[2]) / 2 / px, 1), area_mm2=round(float(area), 1), caixa_px=c))
+    return dict(fecha=not cortes, cortes=cortes, desloc_copia_px=p - h)
+
+
+def destaque(sobreposicao, saida, titulo, recorte=None, cor='vermelho', margem_mm=35):
+    """Imagem para o e-mail: recorte da sobreposição (de `comparar`) ampliado 3x, com as manchas sólidas
+    (vermelho = só na nossa, azul = só na prova; franjas de 1 px do JPG são ignoradas) circuladas.
+    recorte=(x0, y0, x1, y1) em px da sobreposição; None = em volta da maior mancha. Devolve o caminho ou None."""
+    S = Image.open(sobreposicao).convert('RGB')
+    s = np.array(S).astype(int)
+    m = (s[..., 0] > 200) & (s[..., 1] < 80) & (s[..., 2] < 80) if cor == 'vermelho' else \
+        (s[..., 2] > 180) & (s[..., 0] < 80)
+    m = ndimage.binary_opening(m, iterations=3)
+    if recorte is None:
+        lab, n = ndimage.label(ndimage.binary_dilation(m, iterations=4))
+        if not n:
+            return None
+        k = int(np.argmax(ndimage.sum(m, lab, range(1, n + 1)))) + 1
+        yy, xx = np.where(lab == k); mg = int(margem_mm * R)
+        recorte = (max(xx.min() - mg, 0), max(yy.min() - mg, 0), min(xx.max() + mg, S.width), min(yy.max() + mg, S.height))
+    C = S.crop(recorte); mc = m[recorte[1]:recorte[3], recorte[0]:recorte[2]]
+    C = C.resize((C.width * 3, C.height * 3), Image.NEAREST)
+    _circular(C, [tuple(v * 3 for v in c) for c in _caixas(mc, 150, 10)], 6)
+    leg = 'só na nossa arte (falta no clichê)' if cor == 'vermelho' else 'só na prova (sobra no clichê)'
+    return _montar([(C, 'Prova x nossa arte (cinza = igual, vermelho = só na nossa, azul = só na prova)',
+                     'circulado: ' + leg)], titulo, saida)
+
+
+def destaque_emenda(prova, q, saida, titulo, elemento='O elemento aparece inteiro, passando da linha de início do módulo',
+                    sobreposicao=None, faixa_mm=30, largura_mm=110):
+    """Imagem para o e-mail quando `emenda()` acha corte: 1) a "repetição de imagem" da prova (como deveria ficar),
+    2) o fim do módulo colado no começo (como o clichê vai imprimir), com a parte que falta circulada, e
+    3) se `sobreposicao` for dada, o recorte da sobreposição com a nossa arte (só quando `comparar()` encaixou bem,
+    iou alto; em prova de 2 cores a máscara pode falhar e o painel sai sem sentido). Devolve o caminho ou None."""
+    from PIL import ImageDraw
+    px = 300 / 25.4
+    e = emenda(prova, q, faixa_mm)
+    if not e['cortes']:
+        return None
+    im = Image.open(prova).convert('RGB')
+    f, f2 = int(faixa_mm * px), int(faixa_mm * 0.75 * px)
+    c0 = e['cortes'][0]['caixa_px']; meio = q['x0'] + (c0[0] + c0[2]) // 2; L = int(largura_mm * px)
+    x0 = max(q['x0'], min(meio - L // 2, q['x1'] - L)); x1 = min(q['x1'], x0 + L)
+    A = im.crop((x0, q['y0'] - f, x1, q['y0'] + f2))
+    B = Image.new('RGB', A.size, 'white')
+    B.paste(im.crop((x0, q['y1'] - f, x1, q['y1'])), (0, 0)); B.paste(im.crop((x0, q['y0'], x1, q['y0'] + f2)), (0, f))
+    cx_corr = e.get('desloc_copia_px', 0)
+    cx = [(c['caixa_px'][0] + q['x0'] - x0, c['caixa_px'][1], c['caixa_px'][2] + q['x0'] - x0, c['caixa_px'][3])
+          for c in e['cortes']]
+    _circular(A, cx); _circular(B, [(c[0], c[1] + cx_corr, c[2], c[3] + cx_corr) for c in cx])
+    dA, dB = ImageDraw.Draw(A), ImageDraw.Draw(B)
+    for xx in range(0, B.width, 40):
+        dB.line((xx, f, xx + 20, f), fill=(0, 120, 255), width=6)
+    dA.text((A.width - 470, f - 60), 'início do módulo', fill=(0, 90, 200), font=_fonte(48, True))
+    dB.text((B.width - 260, f + 12), 'emenda', fill=(0, 90, 200), font=_fonte(48, True))
+    paineis = [(A, '1. Prova: "repetição de imagem" (como deveria ficar)',
+                elemento),
+               (B, '2. Como o clichê vai imprimir na emenda',
+                'fim do módulo colado no começo: a parte circulada não existe no módulo')]
+    if sobreposicao:
+        S = Image.open(sobreposicao).convert('RGB'); s = np.array(S).astype(int)
+        m = ndimage.binary_opening((s[..., 0] > 200) & (s[..., 1] < 80) & (s[..., 2] < 80), iterations=3)
+        lab, n = ndimage.label(ndimage.binary_dilation(m, iterations=4))
+        if n:
+            k = int(np.argmax(ndimage.sum(m, lab, range(1, n + 1)))) + 1
+            yy, xx = np.where(lab == k); mg = int(35 * R)
+            r = (max(xx.min() - mg, 0), max(yy.min() - mg, 0), min(xx.max() + mg, S.width), min(yy.max() + mg, S.height))
+            C = S.crop(r); C = C.resize((C.width * 3, C.height * 3), Image.NEAREST)
+            _circular(C, [tuple(v * 3 for v in c) for c in _caixas(m[r[1]:r[3], r[0]:r[2]], 150, 10)], 6)
+            paineis.append((C, '3. Prova x nossa arte (cinza = igual, vermelho = só na nossa, azul = só na prova)',
+                            'a parte circulada existe na nossa arte e falta no clichê'))
+    return _montar(paineis, titulo, saida)
 
 
 # ---------------------------------------------------------------- elementos repetidos iguais entre si

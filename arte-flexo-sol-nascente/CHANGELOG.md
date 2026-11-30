@@ -1,5 +1,11 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.13.0 – 30/11/2026
+- E-mail da rotina de verificação da prova: na sugestão REPROVAR, anexar imagens com as diferenças circuladas em vermelho (APROVAR continua sem anexo).
+- `verificar_prova.py`: novas funções `emenda()` (confere se o que passa da linha de início do módulo continua no fim; acha elemento cortado na emenda, como a palmeira do 23548 e o "R" do 23549), `destaque_emenda()` (imagem com repetição de imagem, como imprime na emenda e prova x nossa arte) e `destaque()` (recorte da sobreposição com as manchas circuladas).
+- `quadro()` ganha `fechamento_mm`: prefere o quadro com a altura do fechamento (no 23549 pegou 453 mm em vez de 420).
+- Roteiro: item da emenda passa a usar `emenda()`; dica para arte em cor clara quando a máscara da `nossa_pdf()` sai vazia (limiar 215 no PDF original).
+
 ## v1.12.0 – 26/11/2026
 - Novo passo OBRIGATÓRIO antes de criar arte nova: conferir se o nome já existe (Pedidos `Referência da Arte`, Produtos, Clichês e Clientes no TeamDesk; pastas do Dropbox; links do tiiny.host). Nome igual = parar e perguntar (reimpressão, nova versão ou outro nome); parecido = confirmar; cliente encontrado = listar as artes que ele já tem.
 - Novo script `conferir_nome.py` (`conferir()` e `resumo()`), embutido no SKILL.md. "Como gerar" ganha o passo 0.
