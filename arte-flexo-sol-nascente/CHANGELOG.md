@@ -1,5 +1,11 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.14.0 – 30/11/2026
+- Regra do usuário: a linha preta do quadro da prova NÃO é o corte do clichê, é só a marca do passo. A clicheria corta seguindo o contorno dos elementos, mantendo-os inteiros; um elemento pode passar da linha de cima do quadro e não aparecer no fim do módulo, e isso é certo.
+- `emenda(prova, q, nossa, orientacao)` refeita: compara a faixa da emenda como vai imprimir (repetição de imagem + começo do módulo) com o mesmo trecho da nossa arte; `faltando` = elemento faltando ou cortado na emenda.
+- `destaque_emenda(prova, q, e, saida, titulo)` refeita: faixa da emenda na prova e a mesma faixa sobre a nossa arte, com as diferenças circuladas.
+- Corrige falso REPROVAR do 23548 e 23549 e falso alerta do 23522 dados pela v1.13 (as três emendas estão certas).
+
 ## v1.13.1 – 30/11/2026
 - Roteiro da emenda: só o corte na emenda da repetição (início e fim do fechamento) é problema; corte nas bordas da largura do papel é permitido, inclusive em logomarca.
 

@@ -363,10 +363,10 @@ A cadeia é aprovada = vetorial = clicheria: conferir aprovada x vetorial (passo
    - todos os elementos presentes, sem sobrar nada (`faltando_na_prova` / `sobrando_na_prova` vazios), mesma posição, sem espelhamento (`orientacao` sem `_espelho`);
    - mesmo peso de traço e mesma fonte: `tinta_prova_mm2` perto de `tinta_nossa_mm2` (diferença acima de uns 15% = olhar de perto; no 23337 a prova tinha ~58% da tinta: textos refeitos com outra fonte → não aprovar);
    - margem de 1 mm na largura (área impressa = largura − 2 mm quando a arte vai até a borda);
-   - emenda: no corte aleatório, nenhum elemento cortado na emenda **da repetição** (linhas de cima e de baixo do quadro, no início e no fim do fechamento de 330/420 mm, onde o cilindro dá a volta). Corte nas **bordas da largura do papel** (laterais do quadro) não é problema: a largura é fixa e a arte pode ser cortada ali, até logomarca (regra do usuário, 30/11/2026). Rodar `emenda(prova, q)`: compara o que a "repetição de imagem" (acima do quadro) mostra logo antes da linha de início com o fim do módulo; `cortes` não vazio = um elemento passa da linha de início e não continua no fim do módulo, então sai cortado na impressão (ex. palmeira no 23548, curva do "R" no 23549, 30/11/2026): olhar a imagem de `destaque_emenda()` e, confirmado, REPROVAR pedindo à clicheria para corrigir a emenda;
+   - emenda: no corte aleatório, nenhum elemento faltando ou cortado na emenda **da repetição** (onde o cilindro dá a volta, a cada 330/420 mm). **A linha preta do quadro NÃO é o corte do clichê** (regra do usuário, 30/11/2026): é só a marca do passo. A clicheria corta o clichê seguindo o contorno dos elementos, mantendo-os inteiros, então é normal um elemento passar da linha de cima do quadro (aparece na "repetição de imagem") e não aparecer de novo no fim do módulo. O que vale é a faixa da emenda como vai imprimir (repetição de imagem + começo do módulo): ela tem que ser igual à nossa arte, com todos os elementos inteiros. Rodar `emenda(prova, q, nossa, r['orientacao'])`: compara essa faixa com o mesmo trecho da nossa arte; `faltando` não vazio = elemento faltando ou cortado na emenda: olhar `destaque_emenda()` e, confirmado, REPROVAR. Em prova de 2 cores com uma cor clara a máscara pode falhar (`iou` baixo, como no 23522): conferir olhando a faixa da emenda na prova. Corte nas **bordas da largura do papel** (laterais do quadro) não é problema: a largura é fixa e a arte pode ser cortada ali, até logomarca (regra do usuário, 30/11/2026). Erro de 30/11/2026 que a regra corrige: a v1.13 tratava a linha do quadro como corte e deu falso REPROVAR no 23548 e 23549 e falso alerta no 23522.
    - campos do quadro de informações: modo de impressão **Externa** (papel; "Interna" costuma ser espelhado: confirmar). **Ignorar** (não citar no relatório nem no e-mail; regra do usuário, 25/11/2026): código do cliente "XXX", substrato "PIG BRANCO" (ou "xxx") e o campo cilindro/fechamento (ex. "300mm / 288mm", "420 / 411 mm"), que vem padrão da Clicheart; o fechamento vale pelo tamanho da embalagem;
    - traços e textos muito finos (abaixo de ~0,15 mm) e afinamento ou engrossamento feito pela clicheria.
-6. Resultado: sugestão **APROVAR** ou **REPROVAR** (regra do usuário, 24/11/2026). APROVAR quando a arte aprovada pelo cliente, a nossa arte e a prova conferem entre si; o que só precisa ser confirmado com a clicheria ou o comercial vai na explicação, em "Confirmar antes de aprovar". REPROVAR quando a prova diverge (elemento faltando ou sobrando, uma repetição diferente das outras (ex. parte de um elemento com a cor trocada), fonte ou peso de traço diferente, tamanho ou cor errados, espelhada) ou quando a nossa arte não é a que o cliente aprovou (outra versão, elemento, medida ou cor), ou quando a referência já existe em Produtos ou Clichês (passo 0), e dizer o que corrigir (com a clicheria ou na nossa arte). Quando houver divergência, gerar **imagem com a diferença circulada** para anexar ao e-mail (regra do usuário, 30/11/2026): `destaque_emenda(prova, q, saida, titulo, elemento, sobreposicao)` para corte na emenda (painéis: repetição de imagem, como imprime na emenda, prova x nossa arte); `destaque(sobreposicao, saida, titulo, recorte, cor)` para elemento faltando (vermelho) ou sobrando (azul); `lado_a_lado()` para os demais casos (ex. repetição diferente das outras, aprovada x nossa). Olhar a imagem antes de mandar: o círculo tem que estar na diferença. Não alterar nada no TeamDesk sem pedido do usuário (o campo "Clichê aprovado" às vezes já vem marcado: avisar se a sugestão for REPROVAR).
+6. Resultado: sugestão **APROVAR** ou **REPROVAR** (regra do usuário, 24/11/2026). APROVAR quando a arte aprovada pelo cliente, a nossa arte e a prova conferem entre si; o que só precisa ser confirmado com a clicheria ou o comercial vai na explicação, em "Confirmar antes de aprovar". REPROVAR quando a prova diverge (elemento faltando ou sobrando, uma repetição diferente das outras (ex. parte de um elemento com a cor trocada), fonte ou peso de traço diferente, tamanho ou cor errados, espelhada) ou quando a nossa arte não é a que o cliente aprovou (outra versão, elemento, medida ou cor), ou quando a referência já existe em Produtos ou Clichês (passo 0), e dizer o que corrigir (com a clicheria ou na nossa arte). Quando houver divergência, gerar **imagem com a diferença circulada** para anexar ao e-mail (regra do usuário, 30/11/2026): `destaque_emenda(prova, q, e, saida, titulo)` para elemento faltando ou cortado na emenda (painéis: faixa da emenda na prova e a mesma faixa sobre a nossa arte); `destaque(sobreposicao, saida, titulo, recorte, cor)` para elemento faltando (vermelho) ou sobrando (azul); `lado_a_lado()` para os demais casos (ex. repetição diferente das outras, aprovada x nossa). Olhar a imagem antes de mandar: o círculo tem que estar na diferença. Não alterar nada no TeamDesk sem pedido do usuário (o campo "Clichê aprovado" às vezes já vem marcado: avisar se a sugestão for REPROVAR).
    Formato de cada pedido no relatório (e no e-mail da rotina):
    ```
    Pedido: I202611-23506
@@ -407,8 +407,8 @@ Ferramentas para o roteiro "Verificar prova da clicheria" da skill. Gera medidas
     prova = vp.mascara_prova(d['clicheria'], q)            # tinta da prova, 4 px/mm
     r = vp.comparar(prova, nossa, 'pedido_23496/sobreposicao.png')
     rr = vp.repeticoes(d['clicheria'], q, 2, 'pedido_23496/repeticoes.png')  # repetições iguais entre si? (n.º de cores)
-    e = vp.emenda(d['clicheria'], q)                         # a emenda fecha? (cortes = elemento cortado)
-    vp.destaque_emenda(d['clicheria'], q, 'pedido_23496/emenda.png', 'Pedido ... · REPROVAR', 'A palmeira aparece inteira...', 'pedido_23496/sobreposicao.png')  # imagem p/ e-mail
+    e = vp.emenda(d['clicheria'], q, nossa, r['orientacao'])  # faixa da emenda x nossa arte (faltando = cortado/faltando)
+    vp.destaque_emenda(d['clicheria'], q, e, 'pedido_23496/emenda.png', 'Pedido ... · REPROVAR')  # imagem p/ e-mail (se não fecha)
     a = vp.aprovada(d['aprovada'], 'pedido_23496/aprovada')  # o que o cliente aprovou (captura ou PDF)
     qa = vp.quadro_aprovada(a['imagem'], 700, 300)         # quadro da arte na captura (comprimento x largura)
     ra = vp.comparar_aprovada(vp.mascara_aprovada(a['imagem'], qa, 700, 300), nossa, 'pedido_23496/aprov_x_nossa.png')
@@ -908,33 +908,61 @@ def _montar(paineis, titulo, saida, largura=1500):
     return saida
 
 
-def emenda(prova, q, faixa_mm=30, tol_mm=1.0, min_mm2=4):
-    """Corte aleatório: confere se a emenda fecha. A prova Clicheart mostra acima do quadro a "repetição de imagem";
-    o que aparece logo acima da linha de início do módulo tem que existir também no fim do módulo (dentro do quadro),
-    senão o elemento que cruza a emenda sai cortado (ex. palmeira do DULCE RAMONA PALMEIRA, 23548, e o "R" do
-    DULCE RAMONA CADEIRA, 23549). Devolve dict(fecha, cortes=[dict(x_mm, area_mm2, caixa_px)]); caixa_px em px da
-    prova, relativa a (q['x0'], q['y0'] - faixa)."""
+def _orientar(M, orientacao, inversa=False):
+    k = int(orientacao.split('_')[0].replace('giro', '')) // 90
+    esp = orientacao.endswith('_espelho')
+    if not inversa:
+        M = np.rot90(M, k)
+        return np.fliplr(M) if esp else M
+    if esp:
+        M = np.fliplr(M)
+    return np.rot90(M, -k)
+
+
+def emenda(prova, q, nossa, orientacao, faixa_mm=40, tinta='auto', min_mm2=4):
+    """Corte aleatório: confere a emenda da repetição. A linha do quadro NÃO é o corte do clichê (regra do usuário,
+    30/11/2026): é só a marca do passo. A clicheria corta o clichê seguindo o contorno dos elementos, então um
+    elemento pode passar da linha de cima do quadro (aparece na "repetição de imagem") e não aparecer no fim do
+    módulo: isso é certo. O que conta é a faixa da emenda como vai imprimir: pega na prova a faixa de `faixa_mm`
+    acima e abaixo da linha de início do quadro (repetição de imagem + começo do módulo), procura o mesmo trecho
+    na nossa arte e compara. `faltando` = parte da nossa arte que não está na faixa (elemento faltando ou cortado
+    na emenda); `sobrando` = parte só na prova. nossa: máscara da `nossa_pdf()`; orientacao: a de `comparar()`.
+    Devolve dict(fecha, iou, faltando, sobrando, pos_mm, sobreposicao (RGB, orientação da prova), y0_px)."""
     px = 300 / 25.4
-    g = np.array(Image.open(prova).convert('L')) < 200
     f = int(faixa_mm * px)
     if q['y0'] - f < 0:
-        return dict(fecha=None, cortes=[], obs='a prova não mostra a repetição acima do quadro: conferir a emenda olhando')
-    h = q['y1'] - q['y0']
-    a = g[q['y0'] - f:q['y0'] - 2, q['x0']:q['x1']]
-    # a cópia de cima nem sempre fica a exatamente um módulo (no 23548, 9 px a mais): acha o deslocamento real
-    def iou(p):
-        b = g[q['y0'] - f + p:q['y0'] - 2 + p, q['x0']:q['x1']]
-        return (a & b).sum() / max((a | b).sum(), 1)
-    p = max(range(h - 60, h + 61), key=iou)
-    n = min(a.shape[0], q['y1'] - 3 - (q['y0'] - f + p))         # só as linhas que caem dentro do módulo
-    a = a[:n]
-    b = ndimage.binary_dilation(g[q['y0'] - f + p:q['y0'] - f + p + n, q['x0']:q['x1']], iterations=int(tol_mm * px))
-    falta = a & ~b
-    cortes = []
-    for c in _caixas(falta, min_mm2 * px * px, int(4 * px), juntar=int(14 * px)):
-        area = falta[max(c[1], 0):c[3], max(c[0], 0):c[2]].sum() / px ** 2
-        cortes.append(dict(x_mm=round((c[0] + c[2]) / 2 / px, 1), area_mm2=round(float(area), 1), caixa_px=c))
-    return dict(fecha=not cortes, cortes=cortes, desloc_copia_px=p - h)
+        return dict(fecha=None, faltando=[], sobrando=[],
+                    obs='a prova não mostra a repetição acima do quadro: conferir a emenda olhando')
+    qq = dict(q, y0=q['y0'] - f, y1=q['y0'] + f, alt_mm=2 * faixa_mm)
+    S0 = _orientar(mascara_prova(prova, qq, tinta)['mascara'], orientacao)
+    O = nossa
+    h, w = S0.shape
+    hh = min(h, O.shape[0])
+    S = S0[:hh]
+    best = None
+    for dy in range(-8, 9, 2):
+        Oh = np.roll(O[:hh], dy, 0)
+        for x in range(0, O.shape[1] - w + 1, 2):
+            o = Oh[:, x:x + w]
+            i = (S & o)[8:-8, 8:-8].sum(); u = (S | o)[8:-8, 8:-8].sum()
+            if u and (best is None or i / u > best[0]):
+                best = (i / u, x, dy)
+    iou, x, dy = best
+    o = np.roll(O[:hh], dy, 0)[:, x:x + w]
+    borda = np.zeros_like(o); borda[8:-8, 8:-8] = 1
+    so_n = ndimage.binary_opening(o & ~S & borda, iterations=2)
+    so_p = ndimage.binary_opening(S & ~o & borda, iterations=2)
+    rgb = np.full(o.shape + (3,), 255, np.uint8)
+    rgb[o & S] = (60, 60, 60); rgb[o & ~S] = (220, 30, 30); rgb[~o & S] = (30, 90, 220)
+    rgb = _orientar(rgb, orientacao, inversa=True).copy()
+    so_n = _orientar(so_n, orientacao, inversa=True); so_p = _orientar(so_p, orientacao, inversa=True)
+    def manchas(m):
+        return [dict(caixa=c, area_mm2=round(float(m[max(c[1], 0):c[3], max(c[0], 0):c[2]].sum() / R ** 2), 1),
+                     x_mm=round((c[0] + c[2]) / 2 / R, 1), y_mm=round((c[1] + c[3]) / 2 / R - faixa_mm, 1))
+                for c in _caixas(m, min_mm2 * R * R, 3 * R, juntar=4 * R)]
+    falt, sobr = manchas(so_n), manchas(so_p)
+    return dict(fecha=not falt and not sobr, iou=round(float(iou), 3), faltando=falt, sobrando=sobr,
+                pos_mm=x / R, sobreposicao=rgb, faixa_mm=faixa_mm)
 
 
 def destaque(sobreposicao, saida, titulo, recorte=None, cor='vermelho', margem_mm=35):
@@ -961,50 +989,30 @@ def destaque(sobreposicao, saida, titulo, recorte=None, cor='vermelho', margem_m
                      'circulado: ' + leg)], titulo, saida)
 
 
-def destaque_emenda(prova, q, saida, titulo, elemento='O elemento aparece inteiro, passando da linha de início do módulo',
-                    sobreposicao=None, faixa_mm=30, largura_mm=110):
-    """Imagem para o e-mail quando `emenda()` acha corte: 1) a "repetição de imagem" da prova (como deveria ficar),
-    2) o fim do módulo colado no começo (como o clichê vai imprimir), com a parte que falta circulada, e
-    3) se `sobreposicao` for dada, o recorte da sobreposição com a nossa arte (só quando `comparar()` encaixou bem,
-    iou alto; em prova de 2 cores a máscara pode falhar e o painel sai sem sentido). Devolve o caminho ou None."""
+def destaque_emenda(prova, q, e, saida, titulo, explicacao='a parte circulada falta na prova (ou sobra)'):
+    """Imagem para o e-mail quando `emenda()` acha diferença: 1) a faixa da emenda na prova (repetição de imagem +
+    começo do módulo, linha azul = linha do quadro, que NÃO é o corte do clichê) e 2) a mesma faixa sobre a nossa
+    arte, com as manchas circuladas. Devolve o caminho ou None."""
     from PIL import ImageDraw
-    px = 300 / 25.4
-    e = emenda(prova, q, faixa_mm)
-    if not e['cortes']:
+    if e.get('fecha') is not False:
         return None
-    im = Image.open(prova).convert('RGB')
-    f, f2 = int(faixa_mm * px), int(faixa_mm * 0.75 * px)
-    c0 = e['cortes'][0]['caixa_px']; meio = q['x0'] + (c0[0] + c0[2]) // 2; L = int(largura_mm * px)
-    x0 = max(q['x0'], min(meio - L // 2, q['x1'] - L)); x1 = min(q['x1'], x0 + L)
-    A = im.crop((x0, q['y0'] - f, x1, q['y0'] + f2))
-    B = Image.new('RGB', A.size, 'white')
-    B.paste(im.crop((x0, q['y1'] - f, x1, q['y1'])), (0, 0)); B.paste(im.crop((x0, q['y0'], x1, q['y0'] + f2)), (0, f))
-    cx_corr = e.get('desloc_copia_px', 0)
-    cx = [(c['caixa_px'][0] + q['x0'] - x0, c['caixa_px'][1], c['caixa_px'][2] + q['x0'] - x0, c['caixa_px'][3])
-          for c in e['cortes']]
-    _circular(A, cx); _circular(B, [(c[0], c[1] + cx_corr, c[2], c[3] + cx_corr) for c in cx])
-    dA, dB = ImageDraw.Draw(A), ImageDraw.Draw(B)
-    for xx in range(0, B.width, 40):
-        dB.line((xx, f, xx + 20, f), fill=(0, 120, 255), width=6)
-    dA.text((A.width - 470, f - 60), 'início do módulo', fill=(0, 90, 200), font=_fonte(48, True))
-    dB.text((B.width - 260, f + 12), 'emenda', fill=(0, 90, 200), font=_fonte(48, True))
-    paineis = [(A, '1. Prova: "repetição de imagem" (como deveria ficar)',
-                elemento),
-               (B, '2. Como o clichê vai imprimir na emenda',
-                'fim do módulo colado no começo: a parte circulada não existe no módulo')]
-    if sobreposicao:
-        S = Image.open(sobreposicao).convert('RGB'); s = np.array(S).astype(int)
-        m = ndimage.binary_opening((s[..., 0] > 200) & (s[..., 1] < 80) & (s[..., 2] < 80), iterations=3)
-        lab, n = ndimage.label(ndimage.binary_dilation(m, iterations=4))
-        if n:
-            k = int(np.argmax(ndimage.sum(m, lab, range(1, n + 1)))) + 1
-            yy, xx = np.where(lab == k); mg = int(35 * R)
-            r = (max(xx.min() - mg, 0), max(yy.min() - mg, 0), min(xx.max() + mg, S.width), min(yy.max() + mg, S.height))
-            C = S.crop(r); C = C.resize((C.width * 3, C.height * 3), Image.NEAREST)
-            _circular(C, [tuple(v * 3 for v in c) for c in _caixas(m[r[1]:r[3], r[0]:r[2]], 150, 10)], 6)
-            paineis.append((C, '3. Prova x nossa arte (cinza = igual, vermelho = só na nossa, azul = só na prova)',
-                            'a parte circulada existe na nossa arte e falta no clichê'))
-    return _montar(paineis, titulo, saida)
+    px = 300 / 25.4; f = int(e['faixa_mm'] * px)
+    A = Image.open(prova).convert('RGB').crop((q['x0'], q['y0'] - f, q['x1'], q['y0'] + f))
+    B = Image.fromarray(e['sobreposicao'])
+    A = A.resize(B.size, Image.LANCZOS)
+    esc = 3
+    A = A.resize((A.width * esc, A.height * esc)); B = B.resize((B.width * esc, B.height * esc), Image.NEAREST)
+    cx = [tuple(v * esc for v in m['caixa']) for m in e['faltando'] + e['sobrando']]
+    for im in (A, B):
+        _circular(im, cx)
+        d = ImageDraw.Draw(im); y = im.height // 2
+        for xx in range(0, im.width, 40):
+            d.line((xx, y, xx + 20, y), fill=(0, 120, 255), width=4)
+    _montar([(A, '1. Prova: faixa da emenda (repetição de imagem + começo do módulo)',
+              'linha azul = linha do quadro (marca do passo, não é o corte do clichê)'),
+             (B, '2. Mesma faixa x nossa arte (cinza = igual, vermelho = só na nossa, azul = só na prova)',
+              explicacao)], titulo, saida)
+    return saida
 
 
 # ---------------------------------------------------------------- elementos repetidos iguais entre si
