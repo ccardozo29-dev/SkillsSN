@@ -1,15 +1,34 @@
 ---
 name: "arte-flexo-sol-nascente"
-description: "Use ao criar, revisar ou entregar artes de papel de seda em flexografia para a Sol Nascente Papéis: repetição que fecha no cilindro (330/420 mm), cores Pantone Solid Coated e PDF no padrão da empresa (ficha técnica + folha)."
+description: "Use ao criar, revisar ou entregar artes de papel de seda em flexografia para a Sol Nascente Papéis: repetição que fecha no cilindro (fechamentos x cores; padrão 330/420 mm), cores Pantone Solid Coated e PDF no padrão da empresa (ficha técnica + folha)."
 ---
 
 # Artes flexo: Sol Nascente Papéis
 
 ## Como a gráfica trabalha
 - Papel de seda (também kraft e barreira) impresso em flexografia com clichê, cores Pantone chapadas, sem retícula. A bobina tem corte aleatório: o tamanho da folha não define a arte, a estampa precisa ser contínua.
-- Cilindros de 330 mm e 420 mm. No sentido da máquina, o passo da repetição tem que dividir o cilindro exatamente (330: 330, 165, 110, 82,5, 66, 55...; 420: 420, 210, 140, 105, 84, 70...). Na largura não há amarração.
-- **Prioridade: fechamento em 330 mm** (regra do usuário, 18/11/2026). Comece sempre pelo 330: ajuste o passo ao divisor de 330 mais próximo do pedido, mexendo o mínimo no tamanho ou no espaçamento do motivo. Use o 420 só quando for necessário, ou seja, quando fechar em 330 deixaria o padrão visivelmente diferente do que foi pedido e o 420 fica bem mais perto. Como referência, um ajuste de até uns 5% no passo é aceitável no 330. Exemplo: um passo pedido de 140 mm cairia em 165 ou 110 no 330 (cerca de 18% a 21% de diferença), mas fecha exato em 420, então vai para o 420. Sempre que usar o 420, diga na entrega por que o 330 não serviu (o passo pedido e o passo que ficaria no 330).
-- Corte individual (quando o pedido diz "corte individual"): todas as folhas saem exatamente iguais. Não existe repetição nem cilindro nessa arte, nem 330 nem 420: a arte é a própria folha, no formato pedido. Na ficha: `sentido=False` (sem "Sentido da repetição"), nenhuma cota de passo ou de repetição e Observações só "CORTE INDIVIDUAL SEM RETICULADO" (`obs=['CORTE INDIVIDUAL SEM RETICULADO']`). A margem de 1 mm vale igual. Supor cilindro num corte individual foi um erro corrigido pelo usuário na Steve Madden 70x30 (17/11/2026).
+- **Fechamentos (cilindros) disponíveis e quantidade de cores** (regra do usuário, 30/11/2026). Há um limite de cilindros: o fechamento só pode ser um destes, com no máximo estas cores (fechamento em cm; 33 = 330 mm). Vale para **criar e para revisar** artes:
+
+  | Corte individual | | Corte aleatório | |
+  |---|---|---|---|
+  | Fechamento | Cores até | Fechamento | Cores até |
+  | 28 | 2 | 32 | 4 |
+  | 30 | 3 | **33** | 3 |
+  | 33 | 3 | **42** | 2 |
+  | 40 | 1 | 48 | 2 |
+  | 50 | 2 | 50,5 | 4 |
+  | | | 56 | 4 |
+  | | | 60 | 4 |
+  | | | 65 | 4 |
+  | | | 70 | 4 |
+
+  - **Padrão de criação: 33 e 42.** Atenção às cores: o **42 só serve para até 2 cores**; com 3 cores no corte aleatório o padrão é só o 33 (ex. não dá para criar arte em 42 com 3 cores).
+  - Quando for preciso usar **qualquer fechamento diferente de 33 e 42**, avisar com **MUITA ÊNFASE** (destacado, no começo da resposta e na entrega) que a arte está num **CILINDRO FORA DO PADRÃO DE CRIAÇÃO DE ARTES**, e dizer o motivo: atender à quantidade de cores ou deixar o espaçamento mais próximo do padrão enviado pelo cliente.
+  - Quanto maior o fechamento, maior o cilindro e **maior o custo**: entre os fechamentos que servem, preferir o menor. O fechamento **28 tem qualidade de impressão um pouco inferior**: avisar quando usar.
+  - Combinação fora da tabela (fechamento que não existe ou cores acima do limite) não pode ser impressa: na criação, não usar; na revisão (prova da clicheria ou arte recebida), apontar e sugerir REPROVAR.
+- No corte aleatório, no sentido da máquina, o passo da repetição tem que dividir o fechamento exatamente (330: 330, 165, 110, 82,5, 66, 55...; 420: 420, 210, 140, 105, 84, 70...; 560: 280, 186,7, 140, 112...). Na largura não há amarração.
+- **Prioridade: fechamento em 330 mm** (regra do usuário, 18/11/2026), dentro da tabela acima. Comece sempre pelo 330: ajuste o passo ao divisor de 330 mais próximo do pedido, mexendo o mínimo no tamanho ou no espaçamento do motivo. Use o 420 (só até 2 cores) quando fechar em 330 deixaria o padrão visivelmente diferente do que foi pedido e o 420 fica bem mais perto. Como referência, um ajuste de até uns 5% no passo é aceitável no 330. Exemplo: um passo pedido de 140 mm cairia em 165 ou 110 no 330 (cerca de 18% a 21% de diferença), mas fecha exato em 420, então vai para o 420 se a arte tiver até 2 cores. Com 3 ou 4 cores e passo que não fecha em 330, comparar os outros fechamentos permitidos para essa quantidade de cores (ex. 3 cores e passo 140: 560 = 4 x 140 é o menor que fecha exato) e mostrar as opções: o 330 (padrão, com o ajuste que ele exige) e o fora do padrão mais próximo, com o aviso enfático. Sempre que não usar o 330, diga na entrega por que o 330 não serviu (o passo pedido e o passo que ficaria no 330).
+- Corte individual (quando o pedido diz "corte individual"): todas as folhas saem exatamente iguais. Não existe repetição nessa arte: a arte é a própria folha, no formato pedido. O fechamento e as cores seguem a tabela do corte individual acima (28, 30, 33, 40 e 50, cada um com seu limite de cores). Na ficha: `sentido=False` (sem "Sentido da repetição"), nenhuma cota de passo ou de repetição e Observações só "CORTE INDIVIDUAL SEM RETICULADO" (`obs=['CORTE INDIVIDUAL SEM RETICULADO']`). A margem de 1 mm vale igual. Supor cilindro num corte individual foi um erro corrigido pelo usuário na Steve Madden 70x30 (17/11/2026).
 - O clichê é enrolado no cilindro e na emenda fica um pequeno espaço entre as artes. Isso é normal. Se o fundo for contínuo (grade, listras, chapado), avisar logo no início que a emenda vai aparecer, para a produção e o cliente saberem.
 - Módulo de encaixe: quando pedirem, a emenda é "torta", passa só pelo fundo e fica a pelo menos 2,5 mm de qualquer desenho. Entregar só o módulo, para colar lado a lado no Corel (Etapa e repetição com deslocamento igual ao passo).
 - Usam CorelDRAW 2019. O Corel 2019 abre o PDF gerado pelo `ficha.py` (testado com o usuário): PDF 1.7, textos em curvas (sem fontes), sem XObject, sem camadas, cores especiais com função tipo 2. PDF cru do reportlab dá "formato de arquivo inválido": nunca entregar PDF sem passar por `gerar()` ou `limpar_pdf()`.
@@ -19,7 +38,7 @@ description: "Use ao criar, revisar ou entregar artes de papel de seda em flexog
 ## Regras de arte
 - Só cores especiais com o nome exato da cartela PANTONE Solid Coated ("PANTONE 7426 C"). Preto é preto puro e aparece na ficha como "Pantone PRETO". Nada de CMYK/RGB na arte; retícula vira chapado.
 - Traço ou vazado abaixo de 0,15 mm e microtexto abaixo de uns 2 mm de altura são arriscados em papel seda: avisar.
-- Conferir sempre: passo x cilindro (330 primeiro; se ficou em 420, a justificativa está na entrega), motivos cortados na borda aparecem pela metade dos dois lados (malha centralizada: corte de cima = corte de baixo, esquerda = direita), nada de desenho cortado na emenda. No corte individual não há passo nem emenda: conferir o formato e a margem.
+- Conferir sempre: fechamento x cores na tabela de fechamentos (fora de 33 e 42 = aviso enfático de cilindro fora do padrão), passo x cilindro (330 primeiro; se não ficou em 330, a justificativa está na entrega), motivos cortados na borda aparecem pela metade dos dois lados (malha centralizada: corte de cima = corte de baixo, esquerda = direita), nada de desenho cortado na emenda. No corte individual não há passo nem emenda: conferir o formato e a margem.
 - Margem de 1 mm na largura (regra do usuário, 17/11/2026). No formato final, dentro do quadro (C x L):
   - a arte fica centralizada no quadro e termina a 1 mm da borda de cima e a 1 mm da borda de baixo. O desenho que passa dessas linhas é cortado reto nelas (corte de verdade na curva: não some nem muda de lugar);
   - nas laterais (esquerda e direita, sentido da máquina) não tem margem: a arte vai até a borda e é cortada nela;
@@ -199,7 +218,7 @@ import ficha
 ficha.gerar('arte.pdf', ficha.nome_arquivo('Nico e Pippa', '30x70', 2),
             nome='Nico e Pippa', formato='30x70', versao=2,
             substrato='Papel Seda 20grm', cores=['PANTONE 7426 C', 'PANTONE 578 C'],
-            cilindro=330,                       # 330 é a prioridade; 420 só se necessário. Logo entra sozinha
+            cilindro=330,                       # 330 é a prioridade; 420 só até 2 cores; outros = fora do padrão. Logo entra sozinha
             cotas=[dict(p1=(20, 40), p2=(230, 40), off=12, size=18, eixo='h')])  # mm na arte
 ```
 4. Cor Pantone nova: buscar o Lab D50 (Solid Coated) e passar `lab_extra={'PANTONE XXXX C': (L, a, b)}`. Sem isso a separação sai certa, mas a amostra na tela fica preta. Ao abrir o PDF, o Corel troca o Lab pelo da paleta dele: se o usuário devolver um PDF exportado do Corel, copiar o Lab da Separation para o `PANTONE_LAB` (foi assim com a 172 C).
@@ -357,7 +376,8 @@ A cadeia é aprovada = vetorial = clicheria: conferir aprovada x vetorial (passo
 5. Conferir e relatar, item por item:
    - referência da arte nova: não existe em Produtos nem em Clichês (passo 0); parecidas vão em "Confirmar antes de aprovar";
    - arte aprovada pelo cliente = nossa arte (passo 4): mesma versão, elementos, posição, medidas e cores;
-   - tamanho do módulo = largura x fechamento do pedido (330 ou 420 no corte aleatório; folha inteira no corte individual). O fechamento é conferido **sempre pelo "Tamanho da embalagem"** do quadro de informações (`nnn x 330 mm`, `nnn x 420 mm` etc.), que tem que bater com o fechamento do pedido e com o quadro medido por `quadro()`;
+   - fechamento x cores na tabela de fechamentos (regra do usuário, 30/11/2026): o fechamento (tamanho da embalagem) e a quantidade de cores da prova têm que estar na tabela do tipo de corte; fora da tabela = REPROVAR; fechamento diferente de 33 e 42 = avisar com ênfase que é cilindro fora do padrão;
+   - tamanho do módulo = largura x fechamento do pedido (no corte aleatório, um fechamento da tabela, normalmente 330 ou 420; folha inteira no corte individual). O fechamento é conferido **sempre pelo "Tamanho da embalagem"** do quadro de informações (`nnn x 330 mm`, `nnn x 420 mm` etc.), que tem que bater com o fechamento do pedido e com o quadro medido por `quadro()`;
    - cor(es) e quantidade = as da ficha e as do item no TeamDesk (avisar divergência no cadastro, ex. item "PRETO" e arte Pantone 476 C);
    - todas as repetições de cada elemento iguais entre si, na cor e no desenho (passo 3b): nenhuma faceta, letra ou detalhe com cor trocada, faltando ou a mais;
    - todos os elementos presentes, sem sobrar nada (`faltando_na_prova` / `sobrando_na_prova` vazios), mesma posição, sem espelhamento (`orientacao` sem `_espelho`);

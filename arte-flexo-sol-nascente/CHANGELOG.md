@@ -1,5 +1,11 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.15.0 – 30/11/2026
+- Regra do usuário: tabela de fechamentos (cilindros) disponíveis e limite de cores, para criar e revisar artes. Corte individual: 28 (até 2 cores), 30 (3), 33 (3), 40 (1), 50 (2). Corte aleatório: 32 (4), 33 (3), 42 (2), 48 (2), 50 (2), 50,5 (4), 56 (4), 60 (4), 65 (4), 70 (4).
+- Padrão de criação: 33 e 42 (o 42 só até 2 cores). Qualquer outro fechamento exige aviso enfático de cilindro fora do padrão, com o motivo (quantidade de cores ou espaçamento próximo do pedido). Fechamento maior = custo maior (preferir o menor que serve); 28 tem qualidade um pouco inferior.
+- Revisão da prova: novo item fechamento x cores (fora da tabela = REPROVAR).
+- Corte individual: o fechamento e as cores também seguem a tabela.
+
 ## v1.14.0 – 30/11/2026
 - Regra do usuário: a linha preta do quadro da prova NÃO é o corte do clichê, é só a marca do passo. A clicheria corta seguindo o contorno dos elementos, mantendo-os inteiros; um elemento pode passar da linha de cima do quadro e não aparecer no fim do módulo, e isso é certo.
 - `emenda(prova, q, nossa, orientacao)` refeita: compara a faixa da emenda como vai imprimir (repetição de imagem + começo do módulo) com o mesmo trecho da nossa arte; `faltando` = elemento faltando ou cortado na emenda.
