@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.2.0 (01/12/2026)
+- Assunto do e-mail passa a trazer o pedido: `NF: <nº> / PEDIDO: <nº> / VERIFICAÇÃO OK` ou `... / CHECAR OBSERVAÇÕES`.
+
 ## 1.1.1 (01/12/2026)
 - HTML do e-mail mais enxuto (tabela simples com borda), cerca de 4 KB por nota.
 

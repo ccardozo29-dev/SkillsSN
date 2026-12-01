@@ -39,7 +39,7 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
 6. **Leia os resultados antes de publicar.** O script faz as contas; o julgamento é seu. Para cada ❌ e ⚠️, confirme se faz sentido. Se for falso alarme evidente (ex.: transportadora com nome abreviado diferente), ajuste o texto do relatório explicando, e anote a regra a melhorar na resposta final. Não esconda divergência real.
 7. **E-mail, uma mensagem por nota:** para cada item de `emails.json`, `send_message` (Gmail) com
    `to: ["claudio@solnascentepapeis.com.br"]`, `subject` = campo `assunto`, `htmlBody` = campo `html`, `body` = campo `texto`.
-   Assunto no padrão `NF: <nº> / VERIFICAÇÃO OK` (sem ❌ nem ⚠️) ou `NF: <nº> / CHECAR OBSERVAÇÕES` (qualquer ❌ ou ⚠️, e notas canceladas). Se você ajustou um relatório no passo 6, ajuste também o e-mail dele.
+   Assunto no padrão `NF: <nº> / PEDIDO: <nº do pedido> / VERIFICAÇÃO OK` (sem ❌ nem ⚠️) ou `NF: <nº> / PEDIDO: <nº do pedido> / CHECAR OBSERVAÇÕES` (qualquer ❌ ou ⚠️, e notas canceladas). Pedido = número curto das observações da nota (ex. `23367`); sem pedido: `PEDIDO: NÃO IDENTIFICADO`. Se você ajustou um relatório no passo 6, ajuste também o e-mail dele.
 8. **Publique** o relatório da nota em `Conferencias/` **depois** que o e-mail dela foi enviado: `create_file` com `parentId 1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq`, `title` = nome do arquivo gerado (campo `relatorio` do `emails.json`), conteúdo = o arquivo, `contentMimeType: text/markdown`, `disableConversionToGoogleType: true`. O relatório marca a nota como feita: se o e-mail falhar, não publique (a nota volta na próxima hora).
 9. **Resposta final** (é o que o usuário recebe da tarefa): uma linha por nota com ✅/⚠️/❌, NF, cliente, pedido e o problema em poucas palavras; depois o detalhe só das divergências e atenções. Sem JSON e sem as linhas ✅.
 
@@ -771,9 +771,19 @@ def numero_nf(r):
     return str(int(ch[25:34])) if len(ch) == 44 else (ch or '?')
 
 
+def numero_pedido(r):
+    """Número curto do pedido (ex. '23367'): o das observações da nota ou o fim da chave do TeamDesk."""
+    n = r['nota']
+    if n.get('pedidos'):
+        return n['pedidos'][0]
+    if r.get('pedido') and r['pedido'].get('chave'):
+        return r['pedido']['chave'].split('-')[-1]
+    return 'NÃO IDENTIFICADO'
+
+
 def assunto_email(r):
     ok = r['veredito'] in (OK, INFO)
-    return f"NF: {numero_nf(r)} / {'VERIFICAÇÃO OK' if ok else 'CHECAR OBSERVAÇÕES'}"
+    return f"NF: {numero_nf(r)} / PEDIDO: {numero_pedido(r)} / {'VERIFICAÇÃO OK' if ok else 'CHECAR OBSERVAÇÕES'}"
 
 
 def relatorio_html(r):
@@ -860,7 +870,7 @@ if __name__ == '__main__':
             r['arquivo_relatorio'] = os.path.join(pasta_rel, nome_relatorio(r))
             open(r['arquivo_relatorio'], 'w', encoding='utf-8').write(relatorio(r) + '\n')
     if arq_emails:
-        json.dump([dict(nf=numero_nf(r), arquivo=r['nota'].get('arquivo'), relatorio=r.get('arquivo_relatorio'),
+        json.dump([dict(nf=numero_nf(r), pedido=numero_pedido(r), arquivo=r['nota'].get('arquivo'), relatorio=r.get('arquivo_relatorio'),
                         assunto=assunto_email(r), html=relatorio_html(r), texto=relatorio_texto(r))
                    for r in resultados if r['nota'].get('tipo') != 'erro'],
                   open(arq_emails, 'w'), ensure_ascii=False, indent=1)
