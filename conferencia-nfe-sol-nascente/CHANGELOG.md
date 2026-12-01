@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.3.0 (01/12/2026)
+- Banco emissor dos boletos pela regra da empresa: "Faturar por" FIBRA → BB - FIBRA; SOL NASCENTE (matriz ou filial) → BB - MATRIZ. Emissor diferente passa de atenção para divergência, e a conferência aparece também quando está certa.
+
 ## 1.2.0 (01/12/2026)
 - Assunto do e-mail passa a trazer o pedido: `NF: <nº> / PEDIDO: <nº> / VERIFICAÇÃO OK` ou `... / CHECAR OBSERVAÇÕES`.
 

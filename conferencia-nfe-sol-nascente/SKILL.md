@@ -73,7 +73,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - **Frete CIF/FOB** (sempre conferido): "Tipo de Frete" do pedido (ou o padrão do cliente) × modalidade da nota. CIF = modFrete 0, FOB = 1; transporte próprio (3/4) é ⚠️; pedido sem tipo é ⚠️; trocado é ❌. Frete cobrado na nota em pedido FOB: ⚠️.
 - **Transportadora** (sempre conferida): "Transportadora" do pedido (ou a padrão do cliente) × transportadora da nota, por nome (aceita abreviação: "BRASPRESS" = "BRASPRESS TRANSP URGENTES LTDA"). Diferente: ❌. Pedido com transportadora e nota sem: ❌. Retirada pelo cliente ("O PRÓPRIO"): nota sem transportadora é OK.
 - Volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
-- **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). Banco emissor do boleto deve ser da empresa que faturou (BB – FIBRA para a Fibra). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
+- **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). **Banco emissor de cada boleto** (campo Emissor da fatura) conforme o "Faturar por" do pedido: FIBRA → `BB - FIBRA`; SOL NASCENTE (matriz ou filial) → `BB - MATRIZ`. Qualquer outro emissor é ❌ (o dinheiro cairia na conta da outra empresa). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
 
 Regras novas que o usuário pedir entram no script e nesta lista (e sobem a versão).
 
@@ -121,7 +121,9 @@ EMPRESAS = [
     ('MATRIZ', lambda nome, mun: 'SOL NASCENTE' in nome and 'ITAJAI' in mun),
     ('FILIAL', lambda nome, mun: 'SOL NASCENTE' in nome and 'ITAJAI' not in mun),
 ]
-EMISSOR_FATURA = {'FIBRA': 'FIBRA', 'MATRIZ': 'MATRIZ', 'FILIAL': 'FILIAL'}
+# Banco emissor dos boletos (campo Emissor da Fatura) conforme a empresa do "Faturar por" do pedido:
+# Fibra → BB - FIBRA; Sol Nascente (matriz ou filial) → BB - MATRIZ.
+EMISSOR_FATURA = {'FIBRA': 'BB - FIBRA', 'MATRIZ': 'BB - MATRIZ', 'FILIAL': 'BB - MATRIZ'}
 
 UNIDADES = {'UN': 'UN', 'UND': 'UN', 'UNID': 'UN', 'UNIDADE': 'UN', 'PC': 'UN', 'PCT': 'PCT',
             'MIL': 'MIL', 'MILH': 'MIL', 'MILHEIRO': 'MIL', 'KG': 'KG', 'RESMA': 'RESMA', 'RS': 'RESMA',
@@ -641,10 +643,14 @@ def conferir_pedido(n, dp, c):
             obs.append(f"Diferença de {brl(round(abs(d['vDup'] - v), 2))} entre o boleto e a duplicata (arredondamento da parcela).")
         c.add(g, rot, ATENCAO if obs else OK, f"dup {d['nDup']}: {brl(d['vDup'])} venc. {dbr(d['dVenc'])}",
               f'{brl(v)} venc. {dbr(venc)}', ' '.join(obs))
-        emissor = norm(f.get('Emissor'))
         emp = _empresa_pedido(fp)
-        if emissor and emp and EMISSOR_FATURA[emp] not in emissor and 'BB' in emissor:
-            c.add(g, f'{rot}: banco emissor', ATENCAO, '', f.get('Emissor'), f'Pedido faturado por {fp}.')
+        if emp:
+            certo = EMISSOR_FATURA[emp]
+            if norm(f.get('Emissor')) == norm(certo):
+                c.add(g, f'{rot}: banco emissor', OK, n['emit']['xNome'], f.get('Emissor'))
+            else:
+                c.add(g, f'{rot}: banco emissor', ERRO, n['emit']['xNome'], f.get('Emissor') or 'vazio',
+                      f'Pedido faturado por {fp}: o boleto deveria ser emitido pelo {certo}.')
         if f.get('Situação'):
             c.add(g, f'{rot}: situação', INFO, '', f.get('Situação'))
     if dups:
