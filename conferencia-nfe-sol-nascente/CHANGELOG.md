@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.1.1 (01/12/2026)
+- HTML do e-mail mais enxuto (tabela simples com borda), cerca de 4 KB por nota.
+
 ## 1.1.0 (01/12/2026)
 - Frete CIF/FOB e transportadora conferidos sempre (usa o padrão do cliente quando o pedido está vazio); troca de CIF/FOB ou de transportadora é divergência; frete cobrado em pedido FOB é atenção; retirada pelo cliente aceita nota sem transportadora.
 - E-mail por nota para claudio@solnascentepapeis.com.br, assunto "NF: <nº> / VERIFICAÇÃO OK" ou "NF: <nº> / CHECAR OBSERVAÇÕES" (opção `--emails` gera assunto, HTML e texto).

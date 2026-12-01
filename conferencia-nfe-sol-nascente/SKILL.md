@@ -777,34 +777,30 @@ def assunto_email(r):
 
 
 def relatorio_html(r):
-    """Relatório da nota em HTML para e-mail (problemas primeiro, depois a conferência completa)."""
+    """Relatório da nota em HTML enxuto para e-mail (observações primeiro, depois a conferência completa)."""
     from html import escape as e
     n = r['nota']
     cor = {OK: '#1e7d32', ATENCAO: '#b26a00', ERRO: '#c62828', INFO: '#1565c0'}
-    h = [f'<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">',
-         f'<h2 style="margin:0 0 4px;color:{cor[r["veredito"]]}">{ICONE[r["veredito"]]} {e(titulo(r))}</h2>']
+    h = [f'<h3 style="color:{cor[r["veredito"]]}">{ICONE[r["veredito"]]} {e(titulo(r))}</h3>']
     if n.get('tipo') != 'nfe':
-        h.append(f'<p>{e(r.get("resumo", ""))}</p></div>')
-        return ''.join(h)
-    h.append(f'<p style="margin:0 0 12px;color:#555">Emissão {dbr(n["emissao"])} · total {brl(n["totais"]["vNF"])} · '
-             f'chave {n["chave"]}</p><p><b>Resultado:</b> {e(resumo_linha(r))}</p>')
+        return ''.join(h) + f'<p>{e(r.get("resumo", ""))}</p>'
+    h.append(f'<p>Emissão {dbr(n["emissao"])} · total {brl(n["totais"]["vNF"])}<br>Chave {n["chave"]}</p>'
+             f'<p><b>Resultado:</b> {e(resumo_linha(r))}</p>')
 
     def tabela(linhas):
-        t = ['<table style="border-collapse:collapse;width:100%;font-size:13px">',
-             '<tr style="background:#eee">' + ''.join(f'<th style="text-align:left;padding:4px 6px;border:1px solid #ccc">{x}</th>'
-                                                      for x in ('', 'Grupo', 'Verificação', 'Nota', 'TeamDesk', 'Observação')) + '</tr>']
+        t = ['<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;font-size:13px">'
+             '<tr><th></th><th>Grupo</th><th>Verificação</th><th>Nota</th><th>TeamDesk</th><th>Observação</th></tr>']
         for l in linhas:
-            t.append('<tr>' + ''.join(f'<td style="padding:4px 6px;border:1px solid #ddd;vertical-align:top">{x}</td>' for x in
+            t.append('<tr>' + ''.join(f'<td>{x}</td>' for x in
                      (ICONE[l['status']], e(l['grupo']), e(str(l['item'])), e(str(l['nf'] or '')),
                       e(str(l['teamdesk'] or '')), e(str(l['detalhe'] or '')))) + '</tr>')
         return ''.join(t) + '</table>'
 
     probs = [l for l in r['verificacoes'] if l['status'] in (ERRO, ATENCAO)]
     if probs:
-        h.append('<h3 style="margin:16px 0 6px">Observações a checar</h3>' + tabela(probs))
-    h.append('<h3 style="margin:16px 0 6px">Conferência completa</h3>' + tabela(r['verificacoes']))
-    h.append('<p style="color:#777;font-size:12px;margin-top:16px">Conferência automática NF-e × TeamDesk '
-             '(skill conferencia-nfe-sol-nascente). Somente leitura: nada foi alterado.</p></div>')
+        h.append('<h4>Observações a checar</h4>' + tabela(probs))
+    h.append('<h4>Conferência completa</h4>' + tabela(r['verificacoes']))
+    h.append('<p style="color:#777;font-size:12px">Conferência automática NF-e × TeamDesk. Somente leitura: nada foi alterado.</p>')
     return ''.join(h)
 
 
