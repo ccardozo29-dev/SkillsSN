@@ -1,6 +1,6 @@
 ---
 name: conferencia-nfe-sol-nascente
-description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete, transportadora, peso, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora) ou quando o usuário enviar um XML de nota.
+description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota.
 ---
 
 # Conferência de NF-e: Sol Nascente Papéis
@@ -35,10 +35,13 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
 2. **Já conferidas:** `search_files` com `parentId = '1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq' and modifiedTime > '<hoje − 15 dias>T00:00:00Z'`, todas as páginas. Junte as chaves (44 dígitos) dos títulos.
 3. **Novas** = XMLs cuja chave (44 dígitos do título) não está entre as conferidas. Nenhuma nova: encerre dizendo só "Nenhuma nota nova" (sem relatório, sem notificação).
 4. Para cada nova: `download_file_content` (o conector salva o arquivo e informa o caminho); copie para o diretório de trabalho com o nome original.
-5. Rode `python3 conferir_nfe.py <xmls...> --json resultado.json --relatorios rel/`.
+5. Rode `python3 conferir_nfe.py <xmls...> --json resultado.json --relatorios rel/ --emails emails.json`.
 6. **Leia os resultados antes de publicar.** O script faz as contas; o julgamento é seu. Para cada ❌ e ⚠️, confirme se faz sentido. Se for falso alarme evidente (ex.: transportadora com nome abreviado diferente), ajuste o texto do relatório explicando, e anote a regra a melhorar na resposta final. Não esconda divergência real.
-7. **Publique** cada relatório em `Conferencias/`: `create_file` com `parentId 1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq`, `title` = nome do arquivo gerado, `textContent` = conteúdo, `contentMimeType: text/markdown`, `disableConversionToGoogleType: true`. Publique só depois de conferir: o relatório marca a nota como feita.
-8. **Resposta final** (é o que o usuário recebe da tarefa): uma linha por nota com ✅/⚠️/❌, NF, cliente, pedido e o problema em poucas palavras; depois o detalhe só das divergências e atenções. Sem JSON e sem as linhas ✅.
+7. **E-mail, uma mensagem por nota:** para cada item de `emails.json`, `send_message` (Gmail) com
+   `to: ["claudio@solnascentepapeis.com.br"]`, `subject` = campo `assunto`, `htmlBody` = campo `html`, `body` = campo `texto`.
+   Assunto no padrão `NF: <nº> / VERIFICAÇÃO OK` (sem ❌ nem ⚠️) ou `NF: <nº> / CHECAR OBSERVAÇÕES` (qualquer ❌ ou ⚠️, e notas canceladas). Se você ajustou um relatório no passo 6, ajuste também o e-mail dele.
+8. **Publique** o relatório da nota em `Conferencias/` **depois** que o e-mail dela foi enviado: `create_file` com `parentId 1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq`, `title` = nome do arquivo gerado (campo `relatorio` do `emails.json`), conteúdo = o arquivo, `contentMimeType: text/markdown`, `disableConversionToGoogleType: true`. O relatório marca a nota como feita: se o e-mail falhar, não publique (a nota volta na próxima hora).
+9. **Resposta final** (é o que o usuário recebe da tarefa): uma linha por nota com ✅/⚠️/❌, NF, cliente, pedido e o problema em poucas palavras; depois o detalhe só das divergências e atenções. Sem JSON e sem as linhas ✅.
 
 Falha de acesso (TeamDesk fora, token inválido, Drive indisponível): não publique relatório das notas afetadas (assim elas voltam na próxima hora) e diga na resposta o que falhou.
 
@@ -67,7 +70,9 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - Cliente: CNPJ (mesma raiz com final diferente = filial errada, ❌), IE (número de dígitos diferente = cadastro do TeamDesk digitado errado, ⚠️), razão social, CEP e cidade.
 - Itens: casados por nome/formato (nomes iguais não são exigidos); quantidade, unidade (UND = UNIDADE, MIL = MILHEIRO), preço unitário (até R$ 0,01), subtotal e NCM. Item a mais ou a menos: ❌ (faturamento parcial: conferir saldo).
 - Totais: produtos, frete (Cobrar Frete SIM = valor do "R$ Frete"; NÃO = zero na nota), total da nota = Total Pedido.
-- Transporte: CIF = modFrete 0, FOB = 1; transportadora; volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
+- **Frete CIF/FOB** (sempre conferido): "Tipo de Frete" do pedido (ou o padrão do cliente) × modalidade da nota. CIF = modFrete 0, FOB = 1; transporte próprio (3/4) é ⚠️; pedido sem tipo é ⚠️; trocado é ❌. Frete cobrado na nota em pedido FOB: ⚠️.
+- **Transportadora** (sempre conferida): "Transportadora" do pedido (ou a padrão do cliente) × transportadora da nota, por nome (aceita abreviação: "BRASPRESS" = "BRASPRESS TRANSP URGENTES LTDA"). Diferente: ❌. Pedido com transportadora e nota sem: ❌. Retirada pelo cliente ("O PRÓPRIO"): nota sem transportadora é OK.
+- Volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
 - **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). Banco emissor do boleto deve ser da empresa que faturou (BB – FIBRA para a Fibra). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
 
 Regras novas que o usuário pedir entram no script e nesta lista (e sobem a versão).
@@ -78,7 +83,7 @@ Regras novas que o usuário pedir entram no script e nesta lista (e sobem a vers
 
 Requer teamdesk.py (skill teamdesk-sol-nascente) no mesmo diretório e TEAMDESK_TOKEN no ambiente.
 
-    python3 conferir_nfe.py nota1.xml [nota2.xml ...] [--json saida.json] [--relatorios pasta/]
+    python3 conferir_nfe.py nota1.xml [nota2.xml ...] [--json saida.json] [--relatorios pasta/] [--emails emails.json]
 
     import conferir_nfe as cn
     r = cn.conferir('nota.xml')       # dict com nota, pedido, verificações e veredito
@@ -251,7 +256,8 @@ def buscar_pedido(numero):
 
 COLS_PEDIDO = ['Pedido #', 'Empresa', 'Cliente', 'CNPJ', 'CNPJ Padrão', 'I.E.', 'IE Padrão', 'Endereço',
                'Endereço Padrão', 'Cidade Cliente', 'UF Cliente', 'CEP Cliente', 'Faturar por', 'Faturar por padrão',
-               'Situação', 'Etapa', 'Nota Fiscal', 'Faturado em', 'Transportadora', 'Tipo de Frete', 'Cobrar Frete',
+               'Situação', 'Etapa', 'Nota Fiscal', 'Faturado em', 'Transportadora', 'Transportadora Padrão', 'Tipo de Frete',
+               'Tipo de Frete Padrão', 'Cobrar Frete', 'Coleta por',
                'R$ Frete', 'R$ Frete Cobrado', 'Taxas extras', 'Volumes', 'Etiquetas', 'Peso Sugerido', 'Condições',
                'Pagamento', 'Valor pago', 'Confirmado', 'Pagto confirmado em', 'Total Pedido', 'Total Itens',
                'Total Devido', 'OC', 'Cotação Frete', 'Produzido', 'Pedido Pai', 'Saldo']
@@ -543,19 +549,46 @@ def conferir_pedido(n, dp, c):
     c.add(g, 'Total da nota × total do pedido', OK if igual(tp, n['totais']['vNF']) else ERRO,
           brl(n['totais']['vNF']), brl(tp))
 
-    # ---- transporte
+    # ---- transporte: modalidade (CIF/FOB) e transportadora
     g = 'Transporte'
-    tf = norm(p.get('Tipo de Frete'))
+    tf_txt = p.get('Tipo de Frete') or p.get('Tipo de Frete Padrão')
+    fonte_tf = '' if p.get('Tipo de Frete') else ' (padrão do cliente)'
+    tf = norm(tf_txt)
     mf = n['transp']['modFrete']
-    esperado = {'CIF': '0', 'FOB': '1'}.get(tf)
-    if esperado:
-        c.add(g, 'Modalidade do frete', OK if mf == esperado else ERRO, MODFRETE.get(mf, mf), p.get('Tipo de Frete'))
-    tr_td, tr_nf = norm(p.get('Transportadora')), norm(n['transp']['xNome'])
-    if tr_td or tr_nf:
-        palavras = [w for w in tr_td.split() if len(w) > 2 and w not in ('LTDA', 'TRANSPORTES', 'EXPRESS', 'LOG')]
-        bate = bool(tr_td) and bool(tr_nf) and (tr_td in tr_nf or any(w in tr_nf for w in palavras))
-        c.add(g, 'Transportadora', OK if bate else ERRO if tr_td and tr_nf else ATENCAO,
-              n['transp']['xNome'] or 'vazia', p.get('Transportadora') or 'vazia')
+    esperado = {'CIF': {'0', '3'}, 'FOB': {'1', '4'}}.get(tf)
+    if not esperado:
+        c.add(g, 'Tipo de frete (CIF/FOB)', ATENCAO, MODFRETE.get(mf, mf), tf_txt or 'vazio',
+              'Pedido sem tipo de frete: não dá para conferir CIF/FOB.')
+    elif mf in esperado:
+        c.add(g, 'Tipo de frete (CIF/FOB)', OK if mf in ('0', '1') else ATENCAO, MODFRETE.get(mf, mf),
+              f'{tf_txt}{fonte_tf}', '' if mf in ('0', '1') else 'Transporte próprio: confirmar.')
+    else:
+        c.add(g, 'Tipo de frete (CIF/FOB)', ERRO, MODFRETE.get(mf, mf), f'{tf_txt}{fonte_tf}',
+              f'Pedido {tf} e nota {"CIF" if mf == "0" else "FOB" if mf == "1" else MODFRETE.get(mf, mf)}: '
+              'muda quem paga o frete.')
+    if tf == 'FOB' and n['totais']['vFrete'] > 0:
+        c.add(g, 'Frete cobrado em pedido FOB', ATENCAO, brl(n['totais']['vFrete']), 'FOB',
+              'Em FOB o frete é do cliente; a nota não deveria cobrar frete.')
+
+    tr_txt = p.get('Transportadora') or p.get('Transportadora Padrão')
+    fonte_tr = '' if p.get('Transportadora') else ' (padrão do cliente)'
+    tr_td, tr_nf = norm(tr_txt), norm(n['transp']['xNome'])
+    retira = tr_td in ('O PROPRIO', 'CLIENTE RETIRA', 'RETIRA') or norm(p.get('Coleta por')) == 'O PROPRIO'
+    if retira:
+        c.add(g, 'Transportadora', OK if not tr_nf or mf in ('1', '4', '9') else ATENCAO,
+              n['transp']['xNome'] or 'não informada', f'{tr_txt or p.get("Coleta por")}{fonte_tr}',
+              '' if not tr_nf else 'Pedido indica retirada pelo cliente.')
+    elif not tr_td:
+        c.add(g, 'Transportadora', ATENCAO, n['transp']['xNome'] or 'não informada', 'vazia no pedido')
+    elif not tr_nf:
+        c.add(g, 'Transportadora', ERRO, 'não informada', f'{tr_txt}{fonte_tr}',
+              'Pedido tem transportadora e a nota não informa.')
+    else:
+        palavras = [w for w in tr_td.split() if len(w) > 2 and w not in
+                    ('LTDA', 'TRANSPORTES', 'TRANSPORTE', 'TRANSP', 'EXPRESS', 'LOG', 'CARGAS', 'SERVICOS')]
+        bate = tr_td in tr_nf or tr_nf in tr_td or any(w in tr_nf for w in palavras)
+        c.add(g, 'Transportadora', OK if bate else ERRO, n['transp']['xNome'], f'{tr_txt}{fonte_tr}',
+              '' if bate else 'Nota emitida com transportadora diferente da do pedido.')
     qvol = sum(v['qVol'] or 0 for v in n['transp']['vol'])
     vol_td = re.match(r'\s*(\d+)', str(p.get('Volumes') or ''))
     if vol_td:
@@ -730,6 +763,65 @@ def nome_relatorio(r):
     return f"{date.today():%Y-%m-%d} {n.get('tipo', 'arquivo').upper()} - {st} - {chave}.md"
 
 
+def numero_nf(r):
+    n = r['nota']
+    if n.get('nNF'):
+        return n['nNF']
+    ch = dig(n.get('chave'))
+    return str(int(ch[25:34])) if len(ch) == 44 else (ch or '?')
+
+
+def assunto_email(r):
+    ok = r['veredito'] in (OK, INFO)
+    return f"NF: {numero_nf(r)} / {'VERIFICAÇÃO OK' if ok else 'CHECAR OBSERVAÇÕES'}"
+
+
+def relatorio_html(r):
+    """Relatório da nota em HTML para e-mail (problemas primeiro, depois a conferência completa)."""
+    from html import escape as e
+    n = r['nota']
+    cor = {OK: '#1e7d32', ATENCAO: '#b26a00', ERRO: '#c62828', INFO: '#1565c0'}
+    h = [f'<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">',
+         f'<h2 style="margin:0 0 4px;color:{cor[r["veredito"]]}">{ICONE[r["veredito"]]} {e(titulo(r))}</h2>']
+    if n.get('tipo') != 'nfe':
+        h.append(f'<p>{e(r.get("resumo", ""))}</p></div>')
+        return ''.join(h)
+    h.append(f'<p style="margin:0 0 12px;color:#555">Emissão {dbr(n["emissao"])} · total {brl(n["totais"]["vNF"])} · '
+             f'chave {n["chave"]}</p><p><b>Resultado:</b> {e(resumo_linha(r))}</p>')
+
+    def tabela(linhas):
+        t = ['<table style="border-collapse:collapse;width:100%;font-size:13px">',
+             '<tr style="background:#eee">' + ''.join(f'<th style="text-align:left;padding:4px 6px;border:1px solid #ccc">{x}</th>'
+                                                      for x in ('', 'Grupo', 'Verificação', 'Nota', 'TeamDesk', 'Observação')) + '</tr>']
+        for l in linhas:
+            t.append('<tr>' + ''.join(f'<td style="padding:4px 6px;border:1px solid #ddd;vertical-align:top">{x}</td>' for x in
+                     (ICONE[l['status']], e(l['grupo']), e(str(l['item'])), e(str(l['nf'] or '')),
+                      e(str(l['teamdesk'] or '')), e(str(l['detalhe'] or '')))) + '</tr>')
+        return ''.join(t) + '</table>'
+
+    probs = [l for l in r['verificacoes'] if l['status'] in (ERRO, ATENCAO)]
+    if probs:
+        h.append('<h3 style="margin:16px 0 6px">Observações a checar</h3>' + tabela(probs))
+    h.append('<h3 style="margin:16px 0 6px">Conferência completa</h3>' + tabela(r['verificacoes']))
+    h.append('<p style="color:#777;font-size:12px;margin-top:16px">Conferência automática NF-e × TeamDesk '
+             '(skill conferencia-nfe-sol-nascente). Somente leitura: nada foi alterado.</p></div>')
+    return ''.join(h)
+
+
+def relatorio_texto(r):
+    """Versão texto simples (sem markdown) para o corpo alternativo do e-mail."""
+    n = r['nota']
+    out = [titulo(r), '']
+    if n.get('tipo') != 'nfe':
+        return '\n'.join(out + [r.get('resumo', '')])
+    out += [f"Emissão {dbr(n['emissao'])} - total {brl(n['totais']['vNF'])}", f"Resultado: {resumo_linha(r)}", '']
+    for l in r['verificacoes']:
+        if l['status'] in (ERRO, ATENCAO):
+            out.append(f"[{l['status']}] {l['grupo']} - {l['item']}: nota {l['nf'] or '-'} / TeamDesk {l['teamdesk'] or '-'}"
+                       + (f" ({l['detalhe']})" if l['detalhe'] else ''))
+    return '\n'.join(out)
+
+
 def _json_padrao(o):
     if isinstance(o, (date, datetime)):
         return o.isoformat()
@@ -750,6 +842,11 @@ if __name__ == '__main__':
         del args[i:i + 2]
         import os
         os.makedirs(pasta_rel, exist_ok=True)
+    arq_emails = None
+    if '--emails' in args:
+        i = args.index('--emails')
+        arq_emails = args[i + 1]
+        del args[i:i + 2]
     resultados = []
     for a in args:
         try:
@@ -766,6 +863,11 @@ if __name__ == '__main__':
             import os
             r['arquivo_relatorio'] = os.path.join(pasta_rel, nome_relatorio(r))
             open(r['arquivo_relatorio'], 'w', encoding='utf-8').write(relatorio(r) + '\n')
+    if arq_emails:
+        json.dump([dict(nf=numero_nf(r), arquivo=r['nota'].get('arquivo'), relatorio=r.get('arquivo_relatorio'),
+                        assunto=assunto_email(r), html=relatorio_html(r), texto=relatorio_texto(r))
+                   for r in resultados if r['nota'].get('tipo') != 'erro'],
+                  open(arq_emails, 'w'), ensure_ascii=False, indent=1)
     if saida:
         json.dump(resultados, open(saida, 'w'), ensure_ascii=False, indent=1, default=_json_padrao)
 ```

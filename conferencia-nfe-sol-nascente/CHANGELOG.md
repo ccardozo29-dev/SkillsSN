@@ -1,5 +1,10 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.1.0 (01/12/2026)
+- Frete CIF/FOB e transportadora conferidos sempre (usa o padrão do cliente quando o pedido está vazio); troca de CIF/FOB ou de transportadora é divergência; frete cobrado em pedido FOB é atenção; retirada pelo cliente aceita nota sem transportadora.
+- E-mail por nota para claudio@solnascentepapeis.com.br, assunto "NF: <nº> / VERIFICAÇÃO OK" ou "NF: <nº> / CHECAR OBSERVAÇÕES" (opção `--emails` gera assunto, HTML e texto).
+- O relatório no Drive só é publicado depois do envio do e-mail (falha no e-mail = nota volta na próxima hora).
+
 ## 1.0.0 (01/12/2026)
 - Primeira versão: conferência da NF-e (XML do Campus) × pedido, itens e faturas do TeamDesk.
 - Varredura do Google Drive (`SolNascente/NFe`), relatório por nota em `NFe/Conferencias` como controle.
