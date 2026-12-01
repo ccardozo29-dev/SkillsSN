@@ -1,0 +1,771 @@
+---
+name: conferencia-nfe-sol-nascente
+description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete, transportadora, peso, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora) ou quando o usuário enviar um XML de nota.
+---
+
+# Conferência de NF-e: Sol Nascente Papéis
+
+Confere cada nota fiscal transmitida pelo Campus contra o pedido correspondente no TeamDesk (banco 72265) e aponta divergências antes que virem problema na entrega ou na cobrança. **Só lê**: nunca altera o TeamDesk, o Campus nem os XMLs. Correções no TeamDesk só pela skill `teamdesk-sol-nascente`, com pedido explícito do usuário.
+
+## De onde vêm as notas
+
+O servidor de emissão (10.1.1.251) copia a cada 15 min os XMLs transmitidos pelo Campus para o Google Drive (script `enviar_nfe_gdrive.ps1`, Agendador de Tarefas):
+
+```
+Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
+  FIBRA/AAAAMM/*.xml                       (uma pasta por empresa emissora e por mês)
+  <MATRIZ|FILIAL>/AAAAMM/*.xml             (quando forem incluídas no script do servidor)
+  Conferencias/                            id 1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq  (relatórios desta skill)
+```
+
+- O nome do XML é a chave de acesso de 44 dígitos + `-nfe.xml`. Arquivos de evento (cancelamento, carta de correção) também podem aparecer.
+- Os XMLs foram criados pelo app do Google Drive do servidor: o conector **só lê** esses arquivos (não move, não renomeia, não apaga). Não tente.
+- **Controle do que já foi conferido:** cada nota conferida ganha um relatório em `Conferencias/` com o nome `AAAA-MM-DD NF <nº> <EMPRESA> - <OK|ATENCAO|DIVERGENCIA> - <chave>.md`. Nota cuja chave já aparece no título de um relatório está conferida. Para reconferir uma nota, o usuário apaga o relatório dela.
+
+## Preparação
+
+1. **TeamDesk:** salve o bloco `teamdesk.py` da skill `teamdesk-sol-nascente` no diretório de trabalho (se a skill não estiver disponível, pegue-o no repositório público `https://github.com/ccardozo29-dev/SkillsSN`, arquivo `teamdesk-sol-nascente/SKILL.md`). `TEAMDESK_TOKEN` está no documento privado do Projeto `claude/credenciais.md` (`project_read`) ou no prompt da tarefa agendada. Carregue em variável de ambiente; nunca grave o token em arquivo nem o repita na resposta.
+2. Salve o bloco `conferir_nfe.py` (no fim desta skill) no mesmo diretório. Dependência: `requests`.
+
+## Rotina de varredura (tarefa agendada ou "confira as notas novas")
+
+1. **Notas no Drive:** `search_files` com
+   `'1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO' in ancestors and title contains '.xml' and modifiedTime > '<hoje − 10 dias>T00:00:00Z'`
+   (`excludeContentSnippets: true`). A busca devolve poucas linhas por página: siga o `nextPageToken` até acabar.
+2. **Já conferidas:** `search_files` com `parentId = '1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq' and modifiedTime > '<hoje − 15 dias>T00:00:00Z'`, todas as páginas. Junte as chaves (44 dígitos) dos títulos.
+3. **Novas** = XMLs cuja chave (44 dígitos do título) não está entre as conferidas. Nenhuma nova: encerre dizendo só "Nenhuma nota nova" (sem relatório, sem notificação).
+4. Para cada nova: `download_file_content` (o conector salva o arquivo e informa o caminho); copie para o diretório de trabalho com o nome original.
+5. Rode `python3 conferir_nfe.py <xmls...> --json resultado.json --relatorios rel/`.
+6. **Leia os resultados antes de publicar.** O script faz as contas; o julgamento é seu. Para cada ❌ e ⚠️, confirme se faz sentido. Se for falso alarme evidente (ex.: transportadora com nome abreviado diferente), ajuste o texto do relatório explicando, e anote a regra a melhorar na resposta final. Não esconda divergência real.
+7. **Publique** cada relatório em `Conferencias/`: `create_file` com `parentId 1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq`, `title` = nome do arquivo gerado, `textContent` = conteúdo, `contentMimeType: text/markdown`, `disableConversionToGoogleType: true`. Publique só depois de conferir: o relatório marca a nota como feita.
+8. **Resposta final** (é o que o usuário recebe da tarefa): uma linha por nota com ✅/⚠️/❌, NF, cliente, pedido e o problema em poucas palavras; depois o detalhe só das divergências e atenções. Sem JSON e sem as linhas ✅.
+
+Falha de acesso (TeamDesk fora, token inválido, Drive indisponível): não publique relatório das notas afetadas (assim elas voltam na próxima hora) e diga na resposta o que falhou.
+
+## Conferência de um XML avulso (usuário anexou a nota)
+
+Rode `python3 conferir_nfe.py <arquivo.xml>` e responda com o relatório. Não publique no Drive, a menos que o usuário peça.
+
+## O que o script confere
+
+Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir; olhar humano) · ❌ divergência · ℹ️ informação.
+
+**Nota (só o XML)**
+- Autorizada pela SEFAZ (cStat 100), ambiente de produção, finalidade normal.
+- Cada item: quantidade × preço = valor; NCM com 8 dígitos; soma dos itens, frete rateado e total da nota fecham.
+- CFOP coerente com o destino (5 interna, 6 interestadual, 7 exterior) e indicador de destino × UFs.
+- Duplicatas somam o total; nenhum vencimento antes da emissão; fatura (cobr) = total.
+- Pagamentos somam o total; forma de pagamento improvável numa venda da empresa (vales 10–13, crédito loja, fidelidade) é ❌ (caso real: NF 7096 com 13 "vale combustível").
+- Peso líquido ≤ bruto; peso e volumes informados; transportadora informada quando há frete.
+- Número do pedido nas informações complementares ("PEDIDO 23367 B/D"). Sem pedido: ❌ (não dá para ligar ao TeamDesk). Também lê OC e cotação de frete, quando houver.
+- Arquivo de cancelamento: ⚠️ para conferir se o pedido foi ajustado.
+
+**Pedido no TeamDesk** (chave `I<AAAAMM>-<nº>`, achada pelo fim do número)
+- Existe, é único e está NORMAL.
+- Campo "Nota Fiscal" = nº da NF (vazio: ⚠️); "Faturado em" = data de emissão; OC e cotação de frete batem.
+- Emitente: Fibra / Sol Nascente Matriz (Itajaí) / Filial (NH) conforme "Faturar por".
+- Cliente: CNPJ (mesma raiz com final diferente = filial errada, ❌), IE (número de dígitos diferente = cadastro do TeamDesk digitado errado, ⚠️), razão social, CEP e cidade.
+- Itens: casados por nome/formato (nomes iguais não são exigidos); quantidade, unidade (UND = UNIDADE, MIL = MILHEIRO), preço unitário (até R$ 0,01), subtotal e NCM. Item a mais ou a menos: ❌ (faturamento parcial: conferir saldo).
+- Totais: produtos, frete (Cobrar Frete SIM = valor do "R$ Frete"; NÃO = zero na nota), total da nota = Total Pedido.
+- Transporte: CIF = modFrete 0, FOB = 1; transportadora; volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
+- **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). Banco emissor do boleto deve ser da empresa que faturou (BB – FIBRA para a Fibra). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
+
+Regras novas que o usuário pedir entram no script e nesta lista (e sobem a versão).
+
+## conferir_nfe.py
+```python
+"""Conferência de NF-e da Sol Nascente Papéis × pedido do TeamDesk (somente leitura).
+
+Requer teamdesk.py (skill teamdesk-sol-nascente) no mesmo diretório e TEAMDESK_TOKEN no ambiente.
+
+    python3 conferir_nfe.py nota1.xml [nota2.xml ...] [--json saida.json] [--relatorios pasta/]
+
+    import conferir_nfe as cn
+    r = cn.conferir('nota.xml')       # dict com nota, pedido, verificações e veredito
+    print(cn.relatorio(r))            # texto em markdown
+"""
+import json, re, sys, unicodedata
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta
+
+import teamdesk as td
+
+NS = {'n': 'http://www.portalfiscal.inf.br/nfe'}
+TOL = 0.02   # tolerância de arredondamento em R$
+
+OK, ATENCAO, ERRO, INFO = 'OK', 'ATENÇÃO', 'ERRO', 'INFO'
+ICONE = {OK: '✅', ATENCAO: '⚠️', ERRO: '❌', INFO: 'ℹ️'}
+
+# Forma de pagamento da NF-e (tag tPag)
+TPAG = {'01': 'Dinheiro', '02': 'Cheque', '03': 'Cartão de crédito', '04': 'Cartão de débito',
+        '05': 'Crédito loja', '10': 'Vale alimentação', '11': 'Vale refeição', '12': 'Vale presente',
+        '13': 'Vale combustível', '15': 'Boleto bancário', '16': 'Depósito bancário',
+        '17': 'PIX', '18': 'Transferência / carteira digital', '19': 'Fidelidade / cashback',
+        '20': 'PIX estático', '21': 'Crédito em loja', '22': 'Pagamento eletrônico não informado',
+        '90': 'Sem pagamento', '99': 'Outros'}
+TPAG_IMPROVAVEL = {'05', '10', '11', '12', '13', '19', '21'}   # não fazem sentido numa venda B2B
+TPAG_ANTECIPADO = {'01', '16', '17', '18', '20'}
+
+MODFRETE = {'0': 'CIF (por conta do emitente)', '1': 'FOB (por conta do destinatário)',
+            '2': 'Por conta de terceiros', '3': 'Transporte próprio do remetente',
+            '4': 'Transporte próprio do destinatário', '9': 'Sem frete'}
+
+# Empresas emissoras: trecho do campo "Faturar por" do pedido → como reconhecer o emitente da NF
+EMPRESAS = [
+    ('FIBRA', lambda nome, mun: 'FIBRA' in nome),
+    ('MATRIZ', lambda nome, mun: 'SOL NASCENTE' in nome and 'ITAJAI' in mun),
+    ('FILIAL', lambda nome, mun: 'SOL NASCENTE' in nome and 'ITAJAI' not in mun),
+]
+EMISSOR_FATURA = {'FIBRA': 'FIBRA', 'MATRIZ': 'MATRIZ', 'FILIAL': 'FILIAL'}
+
+UNIDADES = {'UN': 'UN', 'UND': 'UN', 'UNID': 'UN', 'UNIDADE': 'UN', 'PC': 'UN', 'PCT': 'PCT',
+            'MIL': 'MIL', 'MILH': 'MIL', 'MILHEIRO': 'MIL', 'KG': 'KG', 'RESMA': 'RESMA', 'RS': 'RESMA',
+            'CX': 'CX', 'CX 40': 'CX', 'CX 60': 'CX', 'FARDO': 'FARDO', 'FD': 'FARDO', 'MT': 'M', 'M': 'M'}
+
+
+# ----------------------------------------------------------------- utilidades
+def norm(s):
+    s = unicodedata.normalize('NFKD', str(s or '')).encode('ascii', 'ignore').decode()
+    return re.sub(r'\s+', ' ', re.sub(r'[^A-Z0-9 ]', ' ', s.upper())).strip()
+
+
+def dig(s):
+    return re.sub(r'\D', '', str(s or ''))
+
+
+def num(s):
+    try:
+        return float(s)
+    except (TypeError, ValueError):
+        return None
+
+
+def brl(v):
+    if v is None:
+        return '—'
+    return 'R$ ' + f'{v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def dbr(d):
+    return d.strftime('%d/%m/%Y') if d else '—'
+
+
+def dt(s):
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(str(s)[:10]).date()
+    except ValueError:
+        return None
+
+
+def igual(a, b, tol=TOL):
+    return a is not None and b is not None and abs(a - b) <= tol
+
+
+def parecido(a, b):
+    """Semelhança simples por palavras (0 a 1)."""
+    pa, pb = set(norm(a).split()), set(norm(b).split())
+    if not pa or not pb:
+        return 0.0
+    return len(pa & pb) / len(pa | pb)
+
+
+# ----------------------------------------------------------------- leitura do XML
+def ler_nfe(caminho):
+    raiz = ET.parse(caminho).getroot()
+    tag = raiz.tag.split('}')[-1]
+    if tag in ('procEventoNFe', 'evento', 'retEnvEvento'):
+        g = lambda p: (raiz.find(p, NS).text if raiz.find(p, NS) is not None else None)
+        return dict(tipo='evento', chave=g('.//n:chNFe'), evento=g('.//n:descEvento') or g('.//n:tpEvento'),
+                    justificativa=g('.//n:xJust') or g('.//n:xCorrecao'), cStat=g('.//n:retEvento//n:cStat'),
+                    data=g('.//n:dhEvento'), arquivo=caminho)
+    inf = raiz.find('.//n:infNFe', NS)
+    if inf is None:
+        return dict(tipo='desconhecido', arquivo=caminho, raiz=tag)
+
+    def t(p, base=inf):
+        e = base.find(p, NS)
+        return e.text.strip() if e is not None and e.text else None
+
+    def end(base):
+        return dict(xLgr=t('n:xLgr', base), nro=t('n:nro', base), xCpl=t('n:xCpl', base),
+                    xBairro=t('n:xBairro', base), xMun=t('n:xMun', base), UF=t('n:UF', base), CEP=t('n:CEP', base))
+
+    emit, dest = inf.find('n:emit', NS), inf.find('n:dest', NS)
+    itens = []
+    for det in inf.findall('n:det', NS):
+        p = det.find('n:prod', NS)
+        itens.append(dict(n=det.get('nItem'), cProd=t('n:cProd', p), xProd=t('n:xProd', p), NCM=t('n:NCM', p),
+                          CFOP=t('n:CFOP', p), uCom=t('n:uCom', p), qCom=num(t('n:qCom', p)),
+                          vUnCom=num(t('n:vUnCom', p)), vProd=num(t('n:vProd', p)),
+                          vFrete=num(t('n:vFrete', p)) or 0.0, vDesc=num(t('n:vDesc', p)) or 0.0))
+    tot = inf.find('n:total/n:ICMSTot', NS)
+    totais = {k: num(t('n:' + k, tot)) or 0.0 for k in
+              ('vProd', 'vFrete', 'vSeg', 'vDesc', 'vOutro', 'vIPI', 'vST', 'vFCPST', 'vII', 'vIPIDevol', 'vNF')}
+    tr = inf.find('n:transp', NS)
+    transp = dict(modFrete=t('n:modFrete', tr), CNPJ=t('n:transporta/n:CNPJ', tr),
+                  xNome=t('n:transporta/n:xNome', tr), vol=[])
+    for v in tr.findall('n:vol', NS):
+        transp['vol'].append(dict(qVol=num(t('n:qVol', v)), esp=t('n:esp', v),
+                                  pesoL=num(t('n:pesoL', v)), pesoB=num(t('n:pesoB', v))))
+    cobr = inf.find('n:cobr', NS)
+    fat, dups = None, []
+    if cobr is not None:
+        if cobr.find('n:fat', NS) is not None:
+            fat = dict(nFat=t('n:fat/n:nFat', cobr), vOrig=num(t('n:fat/n:vOrig', cobr)),
+                       vDesc=num(t('n:fat/n:vDesc', cobr)) or 0.0, vLiq=num(t('n:fat/n:vLiq', cobr)))
+        for d in cobr.findall('n:dup', NS):
+            dups.append(dict(nDup=t('n:nDup', d), dVenc=dt(t('n:dVenc', d)), vDup=num(t('n:vDup', d))))
+    pags = []
+    for p in inf.findall('n:pag/n:detPag', NS):
+        pags.append(dict(tPag=t('n:tPag', p), vPag=num(t('n:vPag', p))))
+    infcpl = t('n:infAdic/n:infCpl') or ''
+    prot = raiz.find('.//n:protNFe/n:infProt', NS)
+    return dict(
+        tipo='nfe', arquivo=caminho, chave=(inf.get('Id') or '')[3:],
+        nNF=t('n:ide/n:nNF'), serie=t('n:ide/n:serie'), natOp=t('n:ide/n:natOp'),
+        tpNF=t('n:ide/n:tpNF'), finNFe=t('n:ide/n:finNFe'), tpAmb=t('n:ide/n:tpAmb'), idDest=t('n:ide/n:idDest'),
+        dhEmi=t('n:ide/n:dhEmi'), emissao=dt(t('n:ide/n:dhEmi')),
+        emit=dict(CNPJ=t('n:CNPJ', emit), xNome=t('n:xNome', emit), IE=t('n:IE', emit), CRT=t('n:CRT', emit),
+                  **end(emit.find('n:enderEmit', NS))),
+        dest=dict(CNPJ=t('n:CNPJ', dest) or t('n:CPF', dest), xNome=t('n:xNome', dest), IE=t('n:IE', dest),
+                  indIEDest=t('n:indIEDest', dest), email=t('n:email', dest), **end(dest.find('n:enderDest', NS))),
+        itens=itens, totais=totais, transp=transp, fat=fat, dups=dups, pags=pags, infCpl=infcpl,
+        pedidos=re.findall(r'PEDIDO\s*N?[ºO°.]?\s*:?\s*(\d{4,6})', infcpl, re.I),
+        oc=(re.search(r'\bOC\s*:?\s*([\w\-/]+)', infcpl, re.I) or [None, None])[1],
+        cotacao_frete=(re.search(r'COTA[CÇ][AÃ]O DE FRETE\s*:?\s*(\d+)', infcpl, re.I) or [None, None])[1],
+        cStat=t('n:cStat', prot) if prot is not None else None,
+        xMotivo=t('n:xMotivo', prot) if prot is not None else None,
+        nProt=t('n:nProt', prot) if prot is not None else None,
+    )
+
+
+# ----------------------------------------------------------------- TeamDesk
+def buscar_pedido(numero):
+    """Pedidos cuja chave termina no número (ex. '23367' → 'I202611-23367')."""
+    n = dig(numero)
+    linhas = td.consultar('Pedido', ['Pedido #'], filtro=f'Right([Pedido #],{len(n)})="{n}"')
+    return [l['Pedido #'] for l in linhas if dig(l['Pedido #'].split('-')[-1]) == n]
+
+
+COLS_PEDIDO = ['Pedido #', 'Empresa', 'Cliente', 'CNPJ', 'CNPJ Padrão', 'I.E.', 'IE Padrão', 'Endereço',
+               'Endereço Padrão', 'Cidade Cliente', 'UF Cliente', 'CEP Cliente', 'Faturar por', 'Faturar por padrão',
+               'Situação', 'Etapa', 'Nota Fiscal', 'Faturado em', 'Transportadora', 'Tipo de Frete', 'Cobrar Frete',
+               'R$ Frete', 'R$ Frete Cobrado', 'Taxas extras', 'Volumes', 'Etiquetas', 'Peso Sugerido', 'Condições',
+               'Pagamento', 'Valor pago', 'Confirmado', 'Pagto confirmado em', 'Total Pedido', 'Total Itens',
+               'Total Devido', 'OC', 'Cotação Frete', 'Produzido', 'Pedido Pai', 'Saldo']
+COLS_ITEM = ['Id', 'Nome', 'Produto', 'Formato', 'Substrato', 'Qtd', 'Unid', 'Valor', 'Sub Total', 'NCM', 'Peso',
+             'Peso sugerido', 'Obs']
+COLS_FATURA = ['Id', 'Fatura #', 'Vencimento', 'Valor', 'Emissor', 'Pago em', 'Situação', 'Cobrança', 'Vcto Original']
+
+
+def _consultar_tolerante(tabela, colunas, **kw):
+    """Consulta; se alguma coluna não existir, tenta de novo sem ela."""
+    cols = list(colunas)
+    while True:
+        try:
+            return td.consultar(tabela, cols, **kw)
+        except td.ErroTeamDesk as e:
+            ruim = next((c for c in cols if f"'{c}'" in str(e) or f'"{c}"' in str(e) or f'[{c}]' in str(e)), None)
+            if not ruim:
+                raise
+            cols.remove(ruim)
+
+
+def dados_pedido(chave):
+    q = chave.replace('"', '""')
+    ped = _consultar_tolerante('Pedido', COLS_PEDIDO, filtro=f'[Pedido #]="{q}"')
+    itens = _consultar_tolerante('Item', COLS_ITEM, filtro=f'[Pedido]="{q}"')
+    fats = _consultar_tolerante('Fatura', COLS_FATURA, filtro=f'[Pedido]="{q}"')
+    return dict(chave=chave, pedido=ped[0] if ped else None, itens=itens, faturas=fats)
+
+
+# ----------------------------------------------------------------- verificações
+class Conferencia:
+    def __init__(self):
+        self.linhas = []
+
+    def add(self, grupo, item, status, nf='', teamdesk='', detalhe=''):
+        self.linhas.append(dict(grupo=grupo, item=item, status=status, nf=nf, teamdesk=teamdesk, detalhe=detalhe))
+
+
+def conferir_nota_isolada(n, c):
+    """Coerência interna do XML (não depende do TeamDesk)."""
+    g = 'Nota'
+    c.add(g, 'Autorização SEFAZ', OK if n['cStat'] == '100' else ERRO,
+          f"{n['cStat']} – {n['xMotivo']}" if n['cStat'] else 'sem protocolo',
+          detalhe='' if n['cStat'] == '100' else 'Nota sem autorização de uso: não deve circular.')
+    if n['tpAmb'] != '1':
+        c.add(g, 'Ambiente', ERRO, 'homologação', detalhe='Nota emitida em ambiente de teste.')
+    if n['finNFe'] != '1':
+        c.add(g, 'Finalidade', INFO, {'2': 'complementar', '3': 'ajuste', '4': 'devolução'}.get(n['finNFe'], n['finNFe']))
+
+    tot, itens = n['totais'], n['itens']
+    for it in itens:
+        conta = round((it['qCom'] or 0) * (it['vUnCom'] or 0), 2)
+        if not igual(conta, it['vProd']):
+            c.add(g, f"Item {it['n']}: qtd × preço", ERRO, f"{it['qCom']} × {it['vUnCom']} = {brl(conta)}",
+                  detalhe=f"Valor do item na nota: {brl(it['vProd'])}")
+        if not it['NCM'] or len(dig(it['NCM'])) != 8:
+            c.add(g, f"Item {it['n']}: NCM", ERRO, it['NCM'] or 'vazio')
+    soma_itens = round(sum(i['vProd'] or 0 for i in itens), 2)
+    soma_frete = round(sum(i['vFrete'] for i in itens), 2)
+    c.add(g, 'Soma dos itens', OK if igual(soma_itens, tot['vProd']) else ERRO, brl(soma_itens),
+          detalhe='' if igual(soma_itens, tot['vProd']) else f"Total de produtos declarado: {brl(tot['vProd'])}")
+    if not igual(soma_frete, tot['vFrete']):
+        c.add(g, 'Frete rateado nos itens', ERRO, brl(soma_frete), detalhe=f"Frete total: {brl(tot['vFrete'])}")
+    calc = round(tot['vProd'] - tot['vDesc'] + tot['vFrete'] + tot['vSeg'] + tot['vOutro'] + tot['vIPI']
+                 + tot['vST'] + tot['vFCPST'] + tot['vII'] + tot['vIPIDevol'], 2)
+    c.add(g, 'Total da nota', OK if igual(calc, tot['vNF']) else ERRO, brl(tot['vNF']),
+          detalhe='' if igual(calc, tot['vNF']) else f'Soma das parcelas do total dá {brl(calc)}')
+
+    # CFOP × destino
+    esperado = {'1': '5', '2': '6', '3': '7'}.get(n['idDest'])
+    errados = [i['CFOP'] for i in itens if esperado and not str(i['CFOP']).startswith(esperado)]
+    if errados:
+        c.add(g, 'CFOP × destino', ERRO, ', '.join(errados),
+              detalhe=f"Operação {'interna' if esperado == '5' else 'interestadual' if esperado == '6' else 'exterior'}: CFOP deveria começar com {esperado}.")
+    if n['emit']['UF'] and n['dest']['UF']:
+        inter = n['emit']['UF'] != n['dest']['UF']
+        if inter != (n['idDest'] == '2') and n['idDest'] != '3':
+            c.add(g, 'Indicador de destino', ERRO, f"idDest {n['idDest']}",
+                  detalhe=f"Emitente {n['emit']['UF']} → destinatário {n['dest']['UF']}.")
+
+    # Cobrança e pagamento
+    vnf = tot['vNF']
+    if n['dups']:
+        sd = round(sum(d['vDup'] or 0 for d in n['dups']), 2)
+        c.add(g, 'Duplicatas × total', OK if igual(sd, vnf) else ERRO,
+              ' + '.join(brl(d['vDup']) for d in n['dups']) + f' = {brl(sd)}',
+              detalhe='' if igual(sd, vnf) else f'Total da nota: {brl(vnf)}')
+        antes = [d for d in n['dups'] if d['dVenc'] and n['emissao'] and d['dVenc'] < n['emissao']]
+        if antes:
+            c.add(g, 'Vencimentos', ERRO, ', '.join(dbr(d['dVenc']) for d in antes), detalhe='Vencimento antes da emissão.')
+        if n['fat'] and not igual(n['fat']['vLiq'], vnf):
+            c.add(g, 'Fatura (cobr/fat)', ERRO, brl(n['fat']['vLiq']), detalhe=f'Total da nota: {brl(vnf)}')
+    sp = round(sum(p['vPag'] or 0 for p in n['pags']), 2)
+    formas = ', '.join(f"{p['tPag']} {TPAG.get(p['tPag'], '?')}" for p in n['pags'])
+    if n['pags'] and not igual(sp, vnf) and not any(p['tPag'] == '90' for p in n['pags']):
+        c.add(g, 'Pagamento × total', ERRO, f'{formas}: {brl(sp)}', detalhe=f'Total da nota: {brl(vnf)}')
+    for p in n['pags']:
+        if p['tPag'] in TPAG_IMPROVAVEL:
+            c.add(g, 'Forma de pagamento', ERRO, f"{p['tPag']} – {TPAG[p['tPag']]}",
+                  detalhe='Forma de pagamento improvável numa venda da empresa: provável erro de digitação '
+                          '(boleto é 15, PIX é 17).')
+        if p['tPag'] == '90' and n['natOp'] and 'VENDA' in n['natOp'].upper():
+            c.add(g, 'Forma de pagamento', ERRO, '90 – Sem pagamento', detalhe='Nota de venda sem pagamento.')
+    # Transporte
+    vols = n['transp']['vol']
+    if n['transp']['modFrete'] in ('0', '1', '2') and not n['transp']['xNome']:
+        c.add(g, 'Transportadora', ATENCAO, 'não informada', detalhe='Frete contratado sem transportadora na nota.')
+    for v in vols:
+        if v['pesoL'] and v['pesoB'] and v['pesoB'] + 1e-6 < v['pesoL']:
+            c.add(g, 'Peso', ERRO, f"líquido {v['pesoL']} kg > bruto {v['pesoB']} kg")
+    if not vols or not any((v['pesoB'] or 0) > 0 for v in vols):
+        c.add(g, 'Peso / volumes', ATENCAO, 'não informado')
+    if not n['pedidos']:
+        c.add(g, 'Pedido nas observações', ERRO, 'não encontrado',
+              detalhe='Sem "PEDIDO nnnnn" nas informações complementares: não dá para ligar ao TeamDesk.')
+
+
+def _empresa_emitente(n):
+    nome, mun = norm(n['emit']['xNome']), norm(n['emit']['xMun'])
+    return next((k for k, f in EMPRESAS if f(nome, mun)), None)
+
+
+def _empresa_pedido(texto):
+    t = norm(texto)
+    if 'FIBRA' in t:
+        return 'FIBRA'
+    if 'FILIAL' in t or ' NH' in f' {t}':
+        return 'FILIAL'
+    if 'MATRIZ' in t or 'ITJ' in t:
+        return 'MATRIZ'
+    return None
+
+
+def _casar_itens(itens_nf, itens_td):
+    """Pares (item NF, item pedido) por semelhança de nome; sobras de cada lado."""
+    if len(itens_nf) == 1 and len(itens_td) == 1:
+        return [(itens_nf[0], itens_td[0])], [], []
+    livres, pares = list(itens_td), []
+    for i in itens_nf:
+        melhor = max(livres, key=lambda t: parecido(i['xProd'], f"{t.get('Nome')} {t.get('Formato')}")
+                     + (0.5 if igual(i['qCom'], num(t.get('Qtd')), 0.0001) else 0), default=None)
+        if melhor is not None and parecido(i['xProd'], f"{melhor.get('Nome')} {melhor.get('Formato')}") >= 0.3:
+            pares.append((i, melhor))
+            livres.remove(melhor)
+    usados = {id(p[0]) for p in pares}
+    return pares, [i for i in itens_nf if id(i) not in usados], livres
+
+
+def _dias_condicao(texto):
+    """'50% A VISTA 50% 28DD' → [0, 28]; '28/35/42 DDL' → [28, 35, 42]. None se não entender."""
+    t = norm(re.sub(r'\d+(?:[.,]\d+)?\s*%', ' ', str(texto or '')))
+    if not t:
+        return None
+    dias = []
+    for tok in re.findall(r'A VISTA|ANTECIPADO|\d+(?: \d+)*(?= ?D)', t):
+        if tok in ('A VISTA', 'ANTECIPADO'):
+            dias.append(0)
+        else:
+            dias += [int(x) for x in tok.split()]
+    if not dias:   # só números: '28/49/56/72'
+        nums = [int(x) for x in re.findall(r'\d+', t)]
+        dias = nums if nums and all(x <= 365 for x in nums) else []
+    return dias or None
+
+
+def conferir_pedido(n, dp, c):
+    p, itens, fats = dp['pedido'], dp['itens'], dp['faturas']
+    vnf = n['totais']['vNF']
+
+    # ---- identificação do pedido
+    g = 'Pedido'
+    sit = p.get('Situação')
+    c.add(g, 'Situação', OK if sit == 'NORMAL' else ERRO, teamdesk=sit or '—',
+          detalhe='' if sit == 'NORMAL' else 'Nota emitida para pedido que não está NORMAL.')
+    nfp = p.get('Nota Fiscal')
+    if nfp in (None, ''):
+        c.add(g, 'Nº da NF no pedido', ATENCAO, n['nNF'], 'vazio', 'Campo "Nota Fiscal" do pedido não preenchido.')
+    else:
+        c.add(g, 'Nº da NF no pedido', OK if dig(nfp) == dig(n['nNF']) else ERRO, n['nNF'], str(int(num(nfp) or 0)),
+              '' if dig(nfp) == dig(n['nNF']) else 'O pedido aponta para outra nota.')
+    fe = dt(p.get('Faturado em'))
+    if not fe:
+        c.add(g, 'Faturado em', ATENCAO, dbr(n['emissao']), 'vazio')
+    elif fe != n['emissao']:
+        c.add(g, 'Faturado em', ATENCAO, dbr(n['emissao']), dbr(fe), 'Data de faturamento diferente da emissão.')
+    if n['oc'] and p.get('OC') and dig(n['oc']) != dig(p.get('OC')):
+        c.add(g, 'OC do cliente', ATENCAO, n['oc'], p.get('OC'))
+    if n['cotacao_frete'] and p.get('Cotação Frete') and dig(n['cotacao_frete']) != dig(p.get('Cotação Frete')):
+        c.add(g, 'Cotação de frete', ATENCAO, n['cotacao_frete'], p.get('Cotação Frete'))
+
+    # ---- emitente
+    g = 'Emitente'
+    fp = p.get('Faturar por') or p.get('Faturar por padrão')
+    emp_nf, emp_td = _empresa_emitente(n), _empresa_pedido(fp)
+    c.add(g, 'Empresa que faturou', OK if emp_nf and emp_nf == emp_td else ERRO if emp_td else ATENCAO,
+          f"{n['emit']['xNome']} ({n['emit']['xMun']})", fp or 'vazio',
+          '' if emp_nf == emp_td else 'Nota emitida por empresa diferente da indicada no pedido.')
+
+    # ---- cliente
+    g = 'Cliente'
+    cnpj_td = dig(p.get('CNPJ') or p.get('CNPJ Padrão'))
+    cnpj_nf = dig(n['dest']['CNPJ'])
+    if not cnpj_td:
+        c.add(g, 'CNPJ/CPF', ATENCAO, cnpj_nf, 'vazio no pedido')
+    else:
+        st = OK if cnpj_td == cnpj_nf else ERRO
+        det = '' if st == OK else ('Mesma empresa, outro estabelecimento (filial).' if cnpj_td[:8] == cnpj_nf[:8]
+                                   else 'Nota emitida para outro CNPJ.')
+        c.add(g, 'CNPJ/CPF', st, cnpj_nf, cnpj_td, det)
+    ie_td, ie_nf = dig(p.get('I.E.') or p.get('IE Padrão')), dig(n['dest']['IE'])
+    if ie_td or ie_nf:
+        if ie_td == ie_nf:
+            st, det = OK, ''
+        elif not ie_td:
+            st, det = ATENCAO, 'IE vazia no pedido.'
+        elif ie_nf and len(ie_td) != len(ie_nf):
+            st, det = ATENCAO, (f'IE do pedido com {len(ie_td)} dígitos e a da nota com {len(ie_nf)}: '
+                                'provável erro de digitação no cadastro do TeamDesk (conferir no SINTEGRA).')
+        else:
+            st, det = ERRO, 'Inscrição estadual diferente.'
+        c.add(g, 'Inscrição estadual', st,
+              n['dest']['IE'] or ('isento/não contribuinte' if n['dest']['indIEDest'] in ('2', '9') else 'vazia'),
+              p.get('I.E.') or p.get('IE Padrão') or 'vazia', det)
+    nome_td = p.get('Empresa') or ''
+    if parecido(nome_td, n['dest']['xNome']) < 0.5:
+        c.add(g, 'Razão social', ATENCAO, n['dest']['xNome'], nome_td, 'Nomes diferentes: conferir se é o mesmo cliente.')
+    else:
+        c.add(g, 'Razão social', OK, n['dest']['xNome'], nome_td)
+    end_td = ' '.join(str(p.get(k) or '') for k in ('Endereço', 'Endereço Padrão', 'CEP Cliente'))
+    cep_nf = dig(n['dest']['CEP'])
+    if cep_nf and cep_nf in dig(end_td):
+        c.add(g, 'Endereço (CEP / cidade)', OK, f"{n['dest']['xMun']}/{n['dest']['UF']}, CEP {cep_nf}")
+    else:
+        mun_ok = norm(n['dest']['xMun']) in norm(end_td + ' ' + str(p.get('Cidade Cliente') or ''))
+        c.add(g, 'Endereço (CEP / cidade)', ATENCAO,
+              f"{n['dest']['xLgr']}, {n['dest']['nro']} – {n['dest']['xMun']}/{n['dest']['UF']}, CEP {cep_nf}",
+              (p.get('Endereço') or p.get('Endereço Padrão') or '—').replace('\n', ' '),
+              'CEP da nota não aparece no endereço do pedido' + ('' if mun_ok else ' e a cidade também não confere') + '.')
+
+    # ---- itens
+    g = 'Itens'
+    pares, sobra_nf, sobra_td = _casar_itens(n['itens'], itens)
+    for i, t in pares:
+        rot = f"{i['xProd']}"
+        qtd_td, pr_td, sub_td = num(t.get('Qtd')), num(t.get('Valor')), num(t.get('Sub Total'))
+        u_nf, u_td = UNIDADES.get(norm(i['uCom']), norm(i['uCom'])), UNIDADES.get(norm(t.get('Unid')), norm(t.get('Unid')))
+        if u_nf != u_td:
+            c.add(g, f'{rot}: unidade', ATENCAO, i['uCom'], t.get('Unid'))
+        c.add(g, f'{rot}: quantidade', OK if igual(i['qCom'], qtd_td, 0.0001) else ERRO,
+              f"{i['qCom']:g} {i['uCom']}", f"{qtd_td:g} {t.get('Unid')}" if qtd_td is not None else '—')
+        c.add(g, f'{rot}: preço unitário', OK if igual(i['vUnCom'], pr_td, 0.01) else ERRO,
+              brl(i['vUnCom']), brl(pr_td),
+              '' if igual(i['vUnCom'], pr_td, 0.01) else
+              f"Diferença no item: {brl(round((i['vUnCom'] - (pr_td or 0)) * (i['qCom'] or 0), 2))}")
+        if sub_td is not None and not igual(i['vProd'], sub_td):
+            c.add(g, f'{rot}: subtotal', ERRO, brl(i['vProd']), brl(sub_td))
+        ncm_td = dig(t.get('NCM'))
+        if ncm_td and ncm_td != dig(i['NCM']):
+            c.add(g, f'{rot}: NCM', ERRO, i['NCM'], t.get('NCM'))
+        if parecido(i['xProd'], t.get('Nome')) < 0.5:
+            c.add(g, f'{rot}: descrição', ATENCAO, i['xProd'], f"{t.get('Nome')} {t.get('Formato') or ''}".strip(),
+                  'Descrições pouco parecidas: confirmar que é o mesmo produto.')
+    for i in sobra_nf:
+        c.add(g, f"{i['xProd']}", ERRO, f"{i['qCom']:g} {i['uCom']} × {brl(i['vUnCom'])}", 'não está no pedido')
+    for t in sobra_td:
+        c.add(g, f"{t.get('Nome')}", ERRO, 'não está na nota', f"{t.get('Qtd')} {t.get('Unid')} × {brl(num(t.get('Valor')))}",
+              'Item do pedido não faturado (se for faturamento parcial, conferir o saldo).')
+
+    # ---- totais e frete
+    g = 'Totais'
+    tot_itens = num(p.get('Total Itens'))
+    if tot_itens is None:
+        tot_itens = round(sum(num(t.get('Sub Total')) or 0 for t in itens), 2)
+    c.add(g, 'Total dos produtos', OK if igual(tot_itens, n['totais']['vProd']) else ERRO,
+          brl(n['totais']['vProd']), brl(tot_itens))
+    frete_td = num(p.get('R$ Frete'))
+    cobra = norm(p.get('Cobrar Frete'))
+    vfrete = n['totais']['vFrete']
+    if cobra == 'NAO':
+        c.add(g, 'Frete na nota', OK if vfrete == 0 else ERRO, brl(vfrete), 'Cobrar frete: NÃO',
+              '' if vfrete == 0 else 'Pedido diz para não cobrar frete, mas a nota cobra.')
+    else:
+        c.add(g, 'Frete na nota', OK if igual(vfrete, frete_td) else ERRO, brl(vfrete),
+              f"{brl(frete_td)} (cobrar frete: {p.get('Cobrar Frete') or '—'})")
+    taxas = num(p.get('Taxas extras')) or 0
+    if taxas:
+        c.add(g, 'Taxas extras do pedido', INFO, brl(n['totais']['vOutro']), brl(taxas))
+    tp = num(p.get('Total Pedido'))
+    c.add(g, 'Total da nota × total do pedido', OK if igual(tp, n['totais']['vNF']) else ERRO,
+          brl(n['totais']['vNF']), brl(tp))
+
+    # ---- transporte
+    g = 'Transporte'
+    tf = norm(p.get('Tipo de Frete'))
+    mf = n['transp']['modFrete']
+    esperado = {'CIF': '0', 'FOB': '1'}.get(tf)
+    if esperado:
+        c.add(g, 'Modalidade do frete', OK if mf == esperado else ERRO, MODFRETE.get(mf, mf), p.get('Tipo de Frete'))
+    tr_td, tr_nf = norm(p.get('Transportadora')), norm(n['transp']['xNome'])
+    if tr_td or tr_nf:
+        palavras = [w for w in tr_td.split() if len(w) > 2 and w not in ('LTDA', 'TRANSPORTES', 'EXPRESS', 'LOG')]
+        bate = bool(tr_td) and bool(tr_nf) and (tr_td in tr_nf or any(w in tr_nf for w in palavras))
+        c.add(g, 'Transportadora', OK if bate else ERRO if tr_td and tr_nf else ATENCAO,
+              n['transp']['xNome'] or 'vazia', p.get('Transportadora') or 'vazia')
+    qvol = sum(v['qVol'] or 0 for v in n['transp']['vol'])
+    vol_td = re.match(r'\s*(\d+)', str(p.get('Volumes') or ''))
+    if vol_td:
+        c.add(g, 'Volumes', OK if int(vol_td[1]) == int(qvol) else ATENCAO, f'{qvol:g}', p.get('Volumes'))
+    pesob = sum(v['pesoB'] or 0 for v in n['transp']['vol'])
+    peso_ref, fonte = None, ''
+    etq = str(p.get('Etiquetas') or '')
+    m = re.search(r'(\d+(?:[.,]\d+)?)\s*KG', etq.upper())
+    if m and vol_td:
+        peso_ref, fonte = float(m[1].replace(',', '.')) * int(vol_td[1]), f'etiquetas "{etq.strip()}"'
+    if peso_ref is None and num(p.get('Peso Sugerido')):
+        peso_ref, fonte = num(p.get('Peso Sugerido')), 'peso sugerido do pedido'
+    if peso_ref:
+        dif = abs(pesob - peso_ref) / peso_ref
+        c.add(g, 'Peso bruto', OK if dif <= 0.10 else ATENCAO, f'{pesob:g} kg', f'{peso_ref:g} kg ({fonte})',
+              '' if dif <= 0.10 else f'Diferença de {dif:.0%}.')
+    else:
+        c.add(g, 'Peso bruto', INFO, f'{pesob:g} kg', 'sem referência no pedido')
+
+    # ---- financeiro
+    g = 'Financeiro'
+    pag = norm(p.get('Pagamento'))
+    pago = num(p.get('Valor pago')) or 0.0
+    if pago and not p.get('Confirmado'):
+        c.add(g, 'Pagamento antecipado', ATENCAO, '', f'{brl(pago)} não confirmado')
+    soma_fat = round(sum(num(f.get('Valor')) or 0 for f in fats), 2)
+    fecha = round(pago + soma_fat, 2)
+    c.add(g, 'Pago antecipado + faturas = total da nota', OK if igual(fecha, vnf) else ERRO, brl(vnf),
+          f'{brl(pago)} + {brl(soma_fat)} = {brl(fecha)}',
+          '' if igual(fecha, vnf) else f'Diferença de {brl(round(vnf - fecha, 2))}.')
+    td_debito = num(p.get('Total Devido'))
+    if td_debito is not None and not igual(td_debito, soma_fat):
+        c.add(g, 'Total devido × faturas', ATENCAO, '', f'devido {brl(td_debito)} × faturas {brl(soma_fat)}')
+
+    # casa cada fatura com uma duplicata (mesmo valor; vencimento mais próximo)
+    dups = list(n['dups'])
+    for f in sorted(fats, key=lambda f: str(f.get('Vencimento'))):
+        v, venc = num(f.get('Valor')), dt(f.get('Vencimento'))
+        cand = [d for d in dups if igual(d['vDup'], v)]
+        d = min(cand, key=lambda d: abs((d['dVenc'] - venc).days) if d['dVenc'] and venc else 999, default=None)
+        rot = f"Fatura {f.get('Fatura #')}"
+        if d is None:
+            c.add(g, rot, ERRO, 'sem duplicata de mesmo valor', f'{brl(v)} venc. {dbr(venc)}')
+            continue
+        dups.remove(d)
+        obs = []
+        if d['dVenc'] != venc:
+            obs.append('Vencimento diferente.')
+        if abs((d['vDup'] or 0) - (v or 0)) >= 0.005:
+            obs.append(f"Diferença de {brl(round(abs(d['vDup'] - v), 2))} entre o boleto e a duplicata (arredondamento da parcela).")
+        c.add(g, rot, ATENCAO if obs else OK, f"dup {d['nDup']}: {brl(d['vDup'])} venc. {dbr(d['dVenc'])}",
+              f'{brl(v)} venc. {dbr(venc)}', ' '.join(obs))
+        emissor = norm(f.get('Emissor'))
+        emp = _empresa_pedido(fp)
+        if emissor and emp and EMISSOR_FATURA[emp] not in emissor and 'BB' in emissor:
+            c.add(g, f'{rot}: banco emissor', ATENCAO, '', f.get('Emissor'), f'Pedido faturado por {fp}.')
+        if f.get('Situação'):
+            c.add(g, f'{rot}: situação', INFO, '', f.get('Situação'))
+    if dups:
+        sobra = round(sum(d['vDup'] or 0 for d in dups), 2)
+        if pago and igual(sobra, pago):
+            c.add(g, 'Duplicatas sem fatura', OK, ', '.join(f"{d['nDup']} {brl(d['vDup'])}" for d in dups),
+                  f'= valor pago antecipado {brl(pago)}')
+        else:
+            c.add(g, 'Duplicatas sem fatura', ERRO, ', '.join(f"{d['nDup']} {brl(d['vDup'])} {dbr(d['dVenc'])}" for d in dups),
+                  'nenhuma fatura correspondente', 'Parcela da nota sem boleto no TeamDesk.')
+
+    # condição de pagamento × prazos das duplicatas
+    dias = _dias_condicao(p.get('Condições'))
+    if dias and n['dups'] and n['emissao'] and len(dias) == len(n['dups']):
+        prazos = [(d['dVenc'] - n['emissao']).days for d in sorted(n['dups'], key=lambda d: d['dVenc'])]
+        bate = all(abs(a - b) <= 3 for a, b in zip(prazos, sorted(dias)))   # até 3 dias: ajuste de dia útil
+        c.add(g, 'Condição × vencimentos', OK if bate else ATENCAO,
+              ', '.join(f'{x} d' for x in prazos), p.get('Condições'))
+    elif p.get('Condições'):
+        c.add(g, 'Condição de pagamento', INFO, f"{len(n['dups'])} duplicata(s)", p.get('Condições'))
+
+    tpags = {x['tPag'] for x in n['pags']}
+    if 'TOTAL ANTECIPADO' in pag:
+        if not igual(pago, vnf):
+            c.add(g, 'Pagamento total antecipado', ERRO, brl(vnf), f'pago {brl(pago)}')
+        if '15' in tpags:
+            c.add(g, 'Forma de pagamento', ATENCAO, '15 – Boleto', p.get('Pagamento'), 'Pedido pago antecipado, nota declara boleto.')
+    elif 'CARTAO' in pag and '03' not in tpags:
+        c.add(g, 'Forma de pagamento', ATENCAO, ', '.join(f'{t} – {TPAG.get(t, "?")}' for t in tpags),
+              p.get('Pagamento'), 'Pedido em cartão de crédito; a nota não declara cartão (03).')
+    elif fats and '15' not in tpags:
+        c.add(g, 'Forma de pagamento', ATENCAO, ', '.join(f'{t} – {TPAG.get(t, "?")}' for t in tpags),
+              p.get('Pagamento'), 'Pedido com boleto no TeamDesk, mas a nota não declara boleto (15).')
+
+
+def conferir(caminho):
+    n = ler_nfe(caminho)
+    if n['tipo'] != 'nfe':
+        canc = 'CANCEL' in norm(n.get('evento'))
+        return dict(nota=n, pedido=None, verificacoes=[], veredito=ATENCAO if canc else INFO, erros=0,
+                    atencoes=1 if canc else 0,
+                    resumo=(f"Nota cancelada (chave {n.get('chave')}). Justificativa: {n.get('justificativa') or '—'}. "
+                            'Conferir se o pedido foi ajustado (campo Nota Fiscal e faturas).') if canc else
+                    f"Arquivo de {n.get('evento') or n['tipo']} (não é NF-e): registrado, sem conferência.")
+    c = Conferencia()
+    conferir_nota_isolada(n, c)
+    dp = None
+    if n['pedidos']:
+        num_ped = n['pedidos'][0]
+        if len(set(n['pedidos'])) > 1:
+            c.add('Pedido', 'Pedidos nas observações', ATENCAO, ', '.join(n['pedidos']),
+                  detalhe='Nota com mais de um pedido: conferido só o primeiro.')
+        chaves = buscar_pedido(num_ped)
+        if not chaves:
+            c.add('Pedido', 'Pedido no TeamDesk', ERRO, num_ped, 'não encontrado')
+        elif len(chaves) > 1:
+            c.add('Pedido', 'Pedido no TeamDesk', ERRO, num_ped, ', '.join(chaves), 'Mais de um pedido com esse número.')
+        else:
+            dp = dados_pedido(chaves[0])
+            c.add('Pedido', 'Pedido no TeamDesk', OK, num_ped, chaves[0])
+            conferir_pedido(n, dp, c)
+    erros = sum(1 for l in c.linhas if l['status'] == ERRO)
+    atenc = sum(1 for l in c.linhas if l['status'] == ATENCAO)
+    veredito = ERRO if erros else ATENCAO if atenc else OK
+    return dict(nota=n, pedido=dp, verificacoes=c.linhas, veredito=veredito, erros=erros, atencoes=atenc)
+
+
+# ----------------------------------------------------------------- relatório
+def titulo(r):
+    n = r['nota']
+    if n['tipo'] != 'nfe':
+        return f"Evento {n.get('evento')} – chave {n.get('chave')}"
+    emp = _empresa_emitente(n) or n['emit']['xNome']
+    ped = r['pedido']['chave'] if r.get('pedido') else (n['pedidos'][0] if n['pedidos'] else 'sem pedido')
+    return f"NF {n['nNF']} ({emp}) – {n['dest']['xNome']} – pedido {ped}"
+
+
+def resumo_linha(r):
+    if r['nota']['tipo'] != 'nfe':
+        return r['resumo']
+    if r['veredito'] == OK:
+        return 'Sem divergências.'
+    partes = []
+    if r['erros']:
+        partes.append(f"{r['erros']} divergência(s)")
+    if r['atencoes']:
+        partes.append(f"{r['atencoes']} ponto(s) de atenção")
+    return ', '.join(partes) + '.'
+
+
+def relatorio(r, completo=True):
+    n = r['nota']
+    out = [f"## {ICONE[r['veredito']]} {titulo(r)}", '']
+    if n['tipo'] != 'nfe':
+        return '\n'.join(out + [r['resumo']])
+    out.append(f"Emissão {dbr(n['emissao'])} · total {brl(n['totais']['vNF'])} · chave `{n['chave']}`")
+    out += ['', f"**Resultado:** {resumo_linha(r)}", '']
+    linhas = r['verificacoes'] if completo else [l for l in r['verificacoes'] if l['status'] in (ERRO, ATENCAO)]
+    if linhas:
+        out += ['| | Grupo | Verificação | Nota | TeamDesk | Observação |', '|---|---|---|---|---|---|']
+        ordem = {ERRO: 0, ATENCAO: 1, INFO: 2, OK: 3}
+        for l in sorted(linhas, key=lambda l: ordem[l['status']]) if not completo else linhas:
+            esc = lambda s: str(s or '').replace('|', '/').replace('\n', ' ')
+            out.append(f"| {ICONE[l['status']]} | {l['grupo']} | {esc(l['item'])} | {esc(l['nf'])} | {esc(l['teamdesk'])} | {esc(l['detalhe'])} |")
+    return '\n'.join(out)
+
+
+def nome_relatorio(r):
+    """Título do relatório no Drive. A chave no fim é o que marca a nota como conferida."""
+    n = r['nota']
+    st = {OK: 'OK', ATENCAO: 'ATENCAO', ERRO: 'DIVERGENCIA', INFO: 'INFO'}[r['veredito']]
+    if n.get('tipo') == 'nfe':
+        emp = _empresa_emitente(n) or 'EMITENTE'
+        return f"{n['emissao']:%Y-%m-%d} NF {n['nNF']} {emp} - {st} - {n['chave']}.md"
+    chave = n.get('chave') or re.sub(r'\W', '', str(n.get('arquivo')))[-44:]
+    return f"{date.today():%Y-%m-%d} {n.get('tipo', 'arquivo').upper()} - {st} - {chave}.md"
+
+
+def _json_padrao(o):
+    if isinstance(o, (date, datetime)):
+        return o.isoformat()
+    return str(o)
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    saida = None
+    if '--json' in args:
+        i = args.index('--json')
+        saida = args[i + 1]
+        del args[i:i + 2]
+    pasta_rel = None
+    if '--relatorios' in args:
+        i = args.index('--relatorios')
+        pasta_rel = args[i + 1]
+        del args[i:i + 2]
+        import os
+        os.makedirs(pasta_rel, exist_ok=True)
+    resultados = []
+    for a in args:
+        try:
+            r = conferir(a)
+        except Exception as e:      # uma nota com problema não pode parar as outras
+            r = dict(nota=dict(tipo='erro', arquivo=a), verificacoes=[], veredito=ERRO,
+                     resumo=f'Falha ao conferir: {e}')
+            print(f"## ❌ {a}\n\nFalha ao conferir: {e}\n")
+            resultados.append(r)
+            continue
+        resultados.append(r)
+        print(relatorio(r) + '\n')
+        if pasta_rel:
+            import os
+            r['arquivo_relatorio'] = os.path.join(pasta_rel, nome_relatorio(r))
+            open(r['arquivo_relatorio'], 'w', encoding='utf-8').write(relatorio(r) + '\n')
+    if saida:
+        json.dump(resultados, open(saida, 'w'), ensure_ascii=False, indent=1, default=_json_padrao)
+```
