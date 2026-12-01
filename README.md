@@ -7,7 +7,7 @@ Skills do Claude da **Sol Nascente Papéis**, versionadas.
 | [`teamdesk-sol-nascente`](teamdesk-sol-nascente/SKILL.md) | ver [`VERSION`](teamdesk-sol-nascente/VERSION) | Consultar e alterar o TeamDesk da empresa (banco 72265) pela API REST: pedidos, clientes, produção, estoque, compras e financeiro. |
 | [`arte-flexo-sol-nascente`](arte-flexo-sol-nascente/SKILL.md) | ver [`VERSION`](arte-flexo-sol-nascente/VERSION) | Criar, revisar e entregar artes de papel de seda em flexografia: repetição que fecha no cilindro (fechamentos x cores; padrão 330/420 mm), cores Pantone Solid Coated e PDF no padrão da empresa (ficha técnica + folha) que abre no CorelDRAW 2019. |
 | [`verificacao-pedidos-sol-nascente`](verificacao-pedidos-sol-nascente/SKILL.md) | ver [`VERSION`](verificacao-pedidos-sol-nascente/VERSION) | Conferir pedidos do TeamDesk em busca de inconsistências. Verificação 1: ordem de compra do cliente (OC) × pedido (prazo, itens, preços, unidades, quantidades, CNPJ, endereços, pagamento e frete). |
-| [`conferencia-nfe-sol-nascente`](conferencia-nfe-sol-nascente/SKILL.md) | ver [`VERSION`](conferencia-nfe-sol-nascente/VERSION) | Conferir as NF-e emitidas (XML do Campus, via Google Drive) contra o pedido do TeamDesk: cliente, itens, preços, frete CIF/FOB, transportadora, peso e duplicatas × faturas. Varredura automática de hora em hora, com e-mail por nota. |
+| [`conferencia-nfe-sol-nascente`](conferencia-nfe-sol-nascente/SKILL.md) | ver [`VERSION`](conferencia-nfe-sol-nascente/VERSION) | Conferir as NF-e emitidas (XML do Campus, via Google Drive) contra o pedido do TeamDesk: cliente, itens, preços, frete CIF/FOB, transportadora, peso, IBS/CBS e duplicatas × faturas. Varredura automática de hora em hora, com e-mail por nota. |
 
 ## Estrutura
 

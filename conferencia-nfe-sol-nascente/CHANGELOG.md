@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.4.0 (01/12/2026)
+- Conferência do IBS/CBS (reforma tributária) nas notas emitidas a partir de 2026: grupo presente em cada item e nos totais, CST × cClassTrib, alíquotas do ano (2026: CBS 0,9%, IBS estadual 0,1%, municipal 0%), contas base × alíquota, soma dos itens × totais e base de cálculo com o frete cobrado na nota (base sem o frete é atenção).
+
 ## 1.3.0 (01/12/2026)
 - Banco emissor dos boletos pela regra da empresa: "Faturar por" FIBRA → BB - FIBRA; SOL NASCENTE (matriz ou filial) → BB - MATRIZ. Emissor diferente passa de atenção para divergência, e a conferência aparece também quando está certa.
 

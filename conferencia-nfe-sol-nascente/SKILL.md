@@ -1,6 +1,6 @@
 ---
 name: conferencia-nfe-sol-nascente
-description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota.
+description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, IBS/CBS, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota.
 ---
 
 # Conferência de NF-e: Sol Nascente Papéis
@@ -62,6 +62,13 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - Peso líquido ≤ bruto; peso e volumes informados; transportadora informada quando há frete.
 - Número do pedido nas informações complementares ("PEDIDO 23367 B/D"). Sem pedido: ❌ (não dá para ligar ao TeamDesk). Também lê OC e cotação de frete, quando houver.
 - Arquivo de cancelamento: ⚠️ para conferir se o pedido foi ajustado.
+
+**IBS/CBS (reforma tributária, notas emitidas a partir de 2026)**
+- Cada item tem o grupo IBS/CBS e a nota tem os totais (IBSCBSTot); faltando: ⚠️.
+- cClassTrib começa pelo CST (ex. CST 000 → 000001); CST diferente de 000 (redução, isenção, diferimento) vai como ℹ️ para conferir o enquadramento.
+- Alíquotas do ano na tributação integral (tabela `ALIQ_IBSCBS`; 2026: CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%). Diferente: ❌. Ano sem alíquota cadastrada: confere só as contas.
+- Valor = base × alíquota em CBS, IBS estadual e municipal; IBS = estadual + municipal; soma dos itens = totais da nota. Diferença: ❌.
+- Base de cálculo = produtos + frete + seguro + outras despesas − desconto − ICMS/PIS/COFINS (LC 214/2025, art. 12; NT 2025.002). Base sem o frete cobrado na nota: ⚠️ (ajustar no Campus e confirmar com a contabilidade); outra diferença: ⚠️.
 
 **Pedido no TeamDesk** (chave `I<AAAAMM>-<nº>`, achada pelo fim do número)
 - Existe, é único e está NORMAL.
@@ -125,6 +132,12 @@ EMPRESAS = [
 # Fibra → BB - FIBRA; Sol Nascente (matriz ou filial) → BB - MATRIZ.
 EMISSOR_FATURA = {'FIBRA': 'BB - FIBRA', 'MATRIZ': 'BB - MATRIZ', 'FILIAL': 'BB - MATRIZ'}
 
+# Reforma tributária (LC 214/2025): alíquotas de IBS/CBS por ano de emissão, em %.
+# 2026 é o ano de teste (CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%). Anos futuros entram aqui quando
+# as alíquotas forem fixadas; ano sem alíquota cadastrada só confere as contas, não a alíquota.
+ALIQ_IBSCBS = {2026: dict(CBS=0.9, IBSUF=0.1, IBSMun=0.0)}
+INICIO_IBSCBS = date(2026, 1, 1)
+
 UNIDADES = {'UN': 'UN', 'UND': 'UN', 'UNID': 'UN', 'UNIDADE': 'UN', 'PC': 'UN', 'PCT': 'PCT',
             'MIL': 'MIL', 'MILH': 'MIL', 'MILHEIRO': 'MIL', 'KG': 'KG', 'RESMA': 'RESMA', 'RS': 'RESMA',
             'CX': 'CX', 'CX 40': 'CX', 'CX 60': 'CX', 'FARDO': 'FARDO', 'FD': 'FARDO', 'MT': 'M', 'M': 'M'}
@@ -151,6 +164,10 @@ def brl(v):
     if v is None:
         return '—'
     return 'R$ ' + f'{v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def pct(v):
+    return '—' if v is None else f'{v:g}'.replace('.', ',') + '%'
 
 
 def dbr(d):
@@ -203,13 +220,38 @@ def ler_nfe(caminho):
     itens = []
     for det in inf.findall('n:det', NS):
         p = det.find('n:prod', NS)
+        imp = det.find('n:imposto', NS)
+
+        def soma_imp(tag):
+            return round(sum(num(e.text) or 0 for e in imp.iter('{%s}%s' % (NS['n'], tag))), 2) if imp is not None else 0.0
+
+        ib = imp.find('n:IBSCBS', NS) if imp is not None else None
+        ibscbs = None
+        if ib is not None:
+            ibscbs = dict(CST=t('n:CST', ib), cClassTrib=t('n:cClassTrib', ib),
+                          vBC=num(t('n:gIBSCBS/n:vBC', ib)),
+                          pIBSUF=num(t('n:gIBSCBS/n:gIBSUF/n:pIBSUF', ib)), vIBSUF=num(t('n:gIBSCBS/n:gIBSUF/n:vIBSUF', ib)),
+                          pIBSMun=num(t('n:gIBSCBS/n:gIBSMun/n:pIBSMun', ib)), vIBSMun=num(t('n:gIBSCBS/n:gIBSMun/n:vIBSMun', ib)),
+                          vIBS=num(t('n:gIBSCBS/n:vIBS', ib)),
+                          pCBS=num(t('n:gIBSCBS/n:gCBS/n:pCBS', ib)), vCBS=num(t('n:gIBSCBS/n:gCBS/n:vCBS', ib)))
         itens.append(dict(n=det.get('nItem'), cProd=t('n:cProd', p), xProd=t('n:xProd', p), NCM=t('n:NCM', p),
                           CFOP=t('n:CFOP', p), uCom=t('n:uCom', p), qCom=num(t('n:qCom', p)),
                           vUnCom=num(t('n:vUnCom', p)), vProd=num(t('n:vProd', p)),
-                          vFrete=num(t('n:vFrete', p)) or 0.0, vDesc=num(t('n:vDesc', p)) or 0.0))
+                          vFrete=num(t('n:vFrete', p)) or 0.0, vDesc=num(t('n:vDesc', p)) or 0.0,
+                          vSeg=num(t('n:vSeg', p)) or 0.0, vOutro=num(t('n:vOutro', p)) or 0.0,
+                          # tributos que saem da base do IBS/CBS (ICMS, FCP, PIS, COFINS)
+                          vDeduzBase=round(soma_imp('vICMS') + soma_imp('vFCP') + soma_imp('vICMSUFDest')
+                                           + soma_imp('vFCPUFDest') + soma_imp('vPIS') + soma_imp('vCOFINS'), 2),
+                          vII=soma_imp('vII'), ibscbs=ibscbs))
     tot = inf.find('n:total/n:ICMSTot', NS)
     totais = {k: num(t('n:' + k, tot)) or 0.0 for k in
               ('vProd', 'vFrete', 'vSeg', 'vDesc', 'vOutro', 'vIPI', 'vST', 'vFCPST', 'vII', 'vIPIDevol', 'vNF')}
+    ibt = inf.find('n:total/n:IBSCBSTot', NS)
+    ibscbs_tot = None
+    if ibt is not None:
+        ibscbs_tot = dict(vBC=num(t('n:vBCIBSCBS', ibt)), vIBSUF=num(t('n:gIBS/n:gIBSUF/n:vIBSUF', ibt)),
+                          vIBSMun=num(t('n:gIBS/n:gIBSMun/n:vIBSMun', ibt)), vIBS=num(t('n:gIBS/n:vIBS', ibt)),
+                          vCBS=num(t('n:gCBS/n:vCBS', ibt)))
     tr = inf.find('n:transp', NS)
     transp = dict(modFrete=t('n:modFrete', tr), CNPJ=t('n:transporta/n:CNPJ', tr),
                   xNome=t('n:transporta/n:xNome', tr), vol=[])
@@ -238,7 +280,7 @@ def ler_nfe(caminho):
                   **end(emit.find('n:enderEmit', NS))),
         dest=dict(CNPJ=t('n:CNPJ', dest) or t('n:CPF', dest), xNome=t('n:xNome', dest), IE=t('n:IE', dest),
                   indIEDest=t('n:indIEDest', dest), email=t('n:email', dest), **end(dest.find('n:enderDest', NS))),
-        itens=itens, totais=totais, transp=transp, fat=fat, dups=dups, pags=pags, infCpl=infcpl,
+        itens=itens, totais=totais, ibscbs_tot=ibscbs_tot, transp=transp, fat=fat, dups=dups, pags=pags, infCpl=infcpl,
         pedidos=re.findall(r'PEDIDO\s*N?[ºO°.]?\s*:?\s*(\d{4,6})', infcpl, re.I),
         oc=(re.search(r'\bOC\s*:?\s*([\w\-/]+)', infcpl, re.I) or [None, None])[1],
         cotacao_frete=(re.search(r'COTA[CÇ][AÃ]O DE FRETE\s*:?\s*(\d+)', infcpl, re.I) or [None, None])[1],
@@ -375,6 +417,81 @@ def conferir_nota_isolada(n, c):
     if not n['pedidos']:
         c.add(g, 'Pedido nas observações', ERRO, 'não encontrado',
               detalhe='Sem "PEDIDO nnnnn" nas informações complementares: não dá para ligar ao TeamDesk.')
+
+
+def conferir_ibscbs(n, c):
+    """IBS/CBS da reforma tributária (NT 2025.002): grupo presente, CST × cClassTrib, alíquota do ano,
+    contas por item, totais e base de cálculo (inclui o frete cobrado na nota)."""
+    g = 'IBS/CBS'
+    if not n['emissao'] or n['emissao'] < INICIO_IBSCBS:
+        return
+    itens, tot = n['itens'], n['ibscbs_tot']
+    sem = [i['n'] for i in itens if not i['ibscbs']]
+    if sem:
+        c.add(g, 'Grupo IBS/CBS nos itens', ATENCAO, 'ausente no item ' + ', '.join(sem),
+              detalhe='Desde 2026 a nota deve destacar IBS e CBS em cada item (NT 2025.002). Conferir a configuração do Campus.')
+    if tot is None:
+        c.add(g, 'Totais IBS/CBS', ATENCAO, 'grupo IBSCBSTot ausente')
+    com = [i for i in itens if i['ibscbs']]
+    if not com:
+        return
+    aliq = ALIQ_IBSCBS.get(n['emissao'].year)
+    problemas = 0
+    for i in com:
+        x = i['ibscbs']
+        rot = f"Item {i['n']}"
+        if not x['cClassTrib'] or not x['CST'] or not x['cClassTrib'].startswith(x['CST']):
+            c.add(g, f'{rot}: CST × cClassTrib', ERRO, f"CST {x['CST']} / cClassTrib {x['cClassTrib']}",
+                  detalhe='Os 3 primeiros dígitos do cClassTrib devem ser o CST.')
+            problemas += 1
+        if x['CST'] != '000':
+            c.add(g, f'{rot}: enquadramento', INFO, f"CST {x['CST']} / cClassTrib {x['cClassTrib']}",
+                  detalhe='Não é tributação integral (000): conferir se o benefício se aplica a este produto.')
+        elif aliq:
+            difs = [f"{nome} {x[k]}% (esperado {aliq[a]}%)" for nome, k, a in
+                    (('CBS', 'pCBS', 'CBS'), ('IBS UF', 'pIBSUF', 'IBSUF'), ('IBS mun.', 'pIBSMun', 'IBSMun'))
+                    if x[k] is None or abs(x[k] - aliq[a]) > 0.00005]
+            if difs:
+                c.add(g, f'{rot}: alíquotas', ERRO, '; '.join(difs),
+                      detalhe=f"Alíquotas de {n['emissao'].year} para tributação integral.")
+                problemas += 1
+        # contas: valor = base × alíquota
+        for nome, pk, vk in (('CBS', 'pCBS', 'vCBS'), ('IBS UF', 'pIBSUF', 'vIBSUF'), ('IBS mun.', 'pIBSMun', 'vIBSMun')):
+            if x['vBC'] is not None and x[pk] is not None:
+                conta = round(x['vBC'] * x[pk] / 100, 2)
+                if not igual(conta, x[vk] or 0, 0.01):
+                    c.add(g, f'{rot}: valor {nome}', ERRO, brl(x[vk]),
+                          detalhe=f"{brl(x['vBC'])} × {x[pk]}% = {brl(conta)}")
+                    problemas += 1
+        if not igual(round((x['vIBSUF'] or 0) + (x['vIBSMun'] or 0), 2), x['vIBS'] or 0, 0.01):
+            c.add(g, f'{rot}: IBS = UF + município', ERRO, brl(x['vIBS']),
+                  detalhe=f"{brl(x['vIBSUF'])} + {brl(x['vIBSMun'])}")
+            problemas += 1
+        # base de cálculo: valor da operação, com frete/seguro/outras despesas, sem desconto e sem ICMS/PIS/COFINS
+        base = round(i['vProd'] + i['vFrete'] + i['vSeg'] + i['vOutro'] + i['vII'] - i['vDesc'] - i['vDeduzBase'], 2)
+        if x['vBC'] is not None and not igual(x['vBC'], base, 0.01):
+            if i['vFrete'] and igual(x['vBC'], round(base - i['vFrete'], 2), 0.01):
+                c.add(g, f'{rot}: base de cálculo', ATENCAO, f"{brl(x['vBC'])} (sem o frete)",
+                      teamdesk='', detalhe=f"O frete cobrado na nota ({brl(i['vFrete'])}) faz parte do valor da operação "
+                      f"(LC 214/2025, art. 12) e deveria entrar na base: esperado {brl(base)}. Ajustar no Campus "
+                      'e confirmar com a contabilidade.')
+            else:
+                c.add(g, f'{rot}: base de cálculo', ATENCAO, brl(x['vBC']),
+                      detalhe=f"Esperado {brl(base)} (produtos + frete + seguro + outras − desconto − ICMS/PIS/COFINS).")
+            problemas += 1
+    # totais
+    if tot is not None:
+        for nome, k in (('base', 'vBC'), ('IBS UF', 'vIBSUF'), ('IBS mun.', 'vIBSMun'), ('IBS', 'vIBS'), ('CBS', 'vCBS')):
+            soma = round(sum(i['ibscbs'][k] or 0 for i in com), 2)
+            if not igual(soma, tot[k] or 0, 0.01):
+                c.add(g, f'Total {nome}', ERRO, brl(tot[k]), detalhe=f'Soma dos itens: {brl(soma)}')
+                problemas += 1
+    if not problemas and not sem:
+        x = com[0]['ibscbs']
+        vibs = tot['vIBS'] if tot else sum(i['ibscbs']['vIBS'] or 0 for i in com)
+        vcbs = tot['vCBS'] if tot else sum(i['ibscbs']['vCBS'] or 0 for i in com)
+        c.add(g, 'IBS/CBS', OK, f"CST {x['CST']} · IBS {brl(vibs)} ({pct(x['pIBSUF'])} UF) · CBS {brl(vcbs)} ({pct(x['pCBS'])})",
+              detalhe='' if aliq else f"Alíquotas de {n['emissao'].year} não cadastradas na skill: conferidas só as contas.")
 
 
 def _empresa_emitente(n):
@@ -697,6 +814,7 @@ def conferir(caminho):
                     f"Arquivo de {n.get('evento') or n['tipo']} (não é NF-e): registrado, sem conferência.")
     c = Conferencia()
     conferir_nota_isolada(n, c)
+    conferir_ibscbs(n, c)
     dp = None
     if n['pedidos']:
         num_ped = n['pedidos'][0]
