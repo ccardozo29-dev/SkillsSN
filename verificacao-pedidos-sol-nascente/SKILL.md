@@ -44,16 +44,19 @@ Leia a OC inteira antes de comparar. Para cada ponto, use um destes resultados:
 - ⚠️ **Atenção**: provavelmente certo, mas exige olhar humano (conversão de unidade, arredondamento, descrição ambígua, campo do pedido vazio).
 - ❌ **Divergente**: não confere.
 - ➖ **Não consta na OC**: a OC não informa. Não é erro do pedido.
+- ℹ️ **Informação**: não é erro, mas o comercial precisa saber (ex.: prazo do sistema depois da data da OC).
 
 1. **Identificação**
    - CNPJ do cliente na OC × `CNPJ / CPF` do Cliente do pedido. Compare só os dígitos. A OC costuma ter dois CNPJs (comprador e fornecedor): use o do comprador. Filial diferente (mesma raiz de 8 dígitos, final diferente) é ❌, porque muda o faturamento.
    - Fornecedor da OC × `Empresa` do pedido (Sol Nascente ou Fibra). OC emitida para a outra empresa é ❌.
    - Número da OC: se o pedido tiver um campo com o número da OC do cliente, compare. Senão, só informe o número no cabeçalho.
-2. **Prazo:** data de entrega da OC × `Prazo Cliente`.
-   - Datas iguais: ✅. Diferentes: ❌, mostrando as duas datas e a diferença em dias.
+2. **Prazo:** data de entrega da OC × `Previsão OC`.
+   - O prazo que o cliente pede na OC é lançado pelo comercial no campo **`Previsão OC`**. É esse campo que se confere.
+   - Datas iguais: ✅. Diferentes: ❌, mostrando as duas datas e a diferença em dias. `Previsão OC` vazia com prazo na OC: ❌.
+   - OC sem data de entrega e `Previsão OC` preenchida: ⚠️ (confirmar de onde veio a data).
    - OC com prazo em dias ("30 dias"): calcule a partir da data de emissão da OC e marque ⚠️ informando o cálculo.
-   - Datas diferentes por item: compare cada uma. `Prazo Cliente` deve ser a mais cedo.
-   - `Prazo Cliente` vazio com prazo na OC: ❌.
+   - Datas diferentes por item: compare cada uma. `Previsão OC` deve ser a mais cedo.
+   - **`Previsão` (produção) e `Prazo Cliente` (entrega) são calculados pelo sistema**, com o prazo de produção da empresa: não são erro de digitação e não se marcam como divergência. A empresa tenta atender a data da OC quando é viável; senão, a meta é cumprir a `Previsão` e o `Prazo Cliente`. Quando o `Prazo Cliente` cair depois da data da OC, informe como ℹ️ ("pelo prazo do sistema, entrega X dias depois do pedido na OC"), para o comercial avaliar se negocia com o cliente ou antecipa.
 3. **Itens:** case cada item da OC com um item do pedido.
    - Os nomes **não** precisam bater: o sistema do cliente usa a descrição dele e o nosso usa a nossa. Case pelo conteúdo: tipo de produto (papel de seda, etc.), formato/medidas, gramatura, cores, referência da arte e código do cliente, se houver. Não aponte diferença só de nome. Se não for possível casar com segurança, marque ⚠️ e diga por quê.
    - **Quantidade:** igual na mesma unidade: ✅. Em unidades diferentes (milheiro × unidade, caixa × folha, kg × folha), converta só quando a relação for evidente (1 milheiro = 1.000 unidades) e marque ⚠️ mostrando a conta. Sem relação evidente: ❌.
@@ -62,7 +65,7 @@ Leia a OC inteira antes de comparar. Para cada ponto, use um destes resultados:
    - **Total:** some os itens da OC e compare com `Total Pedido`. Explique a diferença (frete, IPI, desconto) quando a OC deixar claro.
    - Item da OC que não está no pedido, ou item do pedido que não está na OC: ❌.
 4. **Endereços**, quando a OC trouxer endereço de entrega ou de cobrança: compare com o endereço do Cliente e com qualquer endereço de entrega do pedido. Compare CEP pelos dígitos. Logradouro, número e cidade devem bater, aceitando abreviações (R./Rua, Av./Avenida) e acentos. Entrega em endereço diferente do cadastro sem esse endereço registrado no pedido: ❌ (o caminhão vai para o lugar errado).
-5. **Condição de pagamento:** OC × `Pagamento` do pedido. Compare pelo conteúdo: mesmos prazos em dias (28/35/42 DDL = 28/35/42 dias), mesma forma (boleto, depósito, antecipado). Diferença de prazo ou de forma: ❌.
+5. **Condição de pagamento:** OC × `Condições` (prazos) e `Pagamento` (FATURADO, ANTECIPADO, CARTÃO) do pedido. Compare pelo conteúdo: mesmos prazos em dias (28/35/42 DDL = 28/35/42 dias), mesma forma (boleto, depósito, antecipado). Diferença de prazo ou de forma: ❌.
 6. **Frete:** CIF ou FOB na OC × campo de frete do pedido. CIF = frete por conta do fornecedor (nós); FOB = por conta do cliente. Se a OC indicar transportadora, compare também. OC sem a informação: ➖.
 
 Nomes de colunas: os mencionados acima são os conhecidos. Para os demais (frete, endereço de entrega, nº da OC), procure no `resumo` a coluna equivalente. Se o pedido não tiver campo para algo que a OC informa, diga isso em vez de marcar divergência.

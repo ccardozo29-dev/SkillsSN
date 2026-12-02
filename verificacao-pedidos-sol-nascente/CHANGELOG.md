@@ -1,5 +1,10 @@
 # Changelog: verificacao-pedidos-sol-nascente
 
+## v1.1.0 – 02/12/2026
+- Prazo: a data de entrega da OC é conferida contra `Previsão OC` (campo onde o comercial lança o prazo pedido pelo cliente), e não mais contra `Prazo Cliente`.
+- `Previsão` (produção) e `Prazo Cliente` (entrega) são calculados pelo sistema: não são divergência; quando o `Prazo Cliente` cai depois da data da OC, sai como informação (ℹ️) para o comercial avaliar.
+- Condição de pagamento conferida contra `Condições` (prazos) e `Pagamento` (forma).
+
 ## v1.0.0 – 25/11/2026
 Primeira versão:
 - Verificação 1 (OC): compara a ordem de compra anexada no campo `Anexar OC` com o pedido: CNPJ do cliente e empresa fornecedora, prazo (× `Prazo Cliente`), itens (casamento por conteúdo, quantidade, unidade de medida, preço unitário e total), endereços, condição de pagamento e frete CIF/FOB.
