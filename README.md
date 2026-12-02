@@ -28,4 +28,4 @@ Cada versão é um commit em `main` com a mensagem `<skill>: vX.Y.Z – resumo`.
 
 ## Instalar no Claude
 
-Compacte a pasta da skill (`arte-flexo-sol-nascente/`) em ZIP e envie em *Configurações → Capacidades → Skills*, ou use *Code → Download ZIP* no GitHub e envie só a pasta da skill.
+Na conta do Claude fica só o **carregador** de cada skill (`<skill>/CARREGADOR.md`, salvo como o `SKILL.md` da skill na conta). Ao ser usado, ele baixa este repositório e segue o `SKILL.md` completo, então toda sessão usa a última versão publicada aqui, sem reenviar ZIPs. Depois de uma mudança no repositório, basta o push: a conta não precisa ser atualizada (só se o carregador mudar).
