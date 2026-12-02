@@ -1,5 +1,14 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.5.0 (02/12/2026)
+- Nota com vários pedidos nas observações ("PEDIDO 23535 23558 23499"): todos são buscados e a nota é conferida contra a soma deles (itens, totais, frete, peso e faturas); situação e nº da NF conferidos em cada pedido. Assunto do e-mail traz todos: `NF: 21072 / PEDIDOS: 23535, 23558, 23499 / ...`.
+- Transportadora: "CIF NH" = SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA (tabela de apelidos). "Coleta por: O PRÓPRIO" junto com uma transportadora não é mais lido como retirada pelo cliente; outra transportadora em "Coleta por" aparece como redespacho (informação).
+- Faturas: entram no TeamDesk no fim do dia da emissão (~18h) ou no próximo dia útil. Até as 18h do próximo dia útil, nota sem fatura é "aguardando faturas" (informação, sem divergência); o relatório leva `AGUARDANDO FATURAS` no nome e a rotina reconfere a nota depois do prazo.
+- Unidades: RES = RESMA; 1 RESMA = 400 unidades (folhas) e 1 MILHEIRO = 1000. Nota e pedido em unidades diferentes são convertidos antes de comparar quantidade e preço.
+- Duas notas do mesmo lote com o mesmo pedido: divergência "possível nota em duplicidade" (caso real: NF 21080 e 21081, pedido 23554).
+- Rotina: se a busca do Drive vier vazia em horário de faturamento, repetir uma vez antes de concluir que não há nota nova (o Drive demora a indexar XMLs recém-copiados).
+- Validada com as NF 7102 e 21069 a 21082 (02/12/2026).
+
 ## 1.4.0 (01/12/2026)
 - Conferência do IBS/CBS (reforma tributária) nas notas emitidas a partir de 2026: grupo presente em cada item e nos totais, CST × cClassTrib, alíquotas do ano (2026: CBS 0,9%, IBS estadual 0,1%, municipal 0%), contas base × alíquota, soma dos itens × totais e base de cálculo com o frete cobrado na nota (base sem o frete é atenção).
 
