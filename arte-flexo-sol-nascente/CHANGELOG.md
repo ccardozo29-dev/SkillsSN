@@ -1,5 +1,9 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.16.0 – 02/12/2026
+- Regra do usuário: uma curva por motivo. Cada logo/desenho da estampa é um caminho próprio no PDF, com os seus furos; nunca a estampa inteira num caminho só. No Corel, um caminho único vira uma curva combinada, e o "Separar curva" (Ctrl+K) quebra as letras e tampa os vazados (caso Libano 30x30 v1).
+- `ficha.py`: nova função `conferir_curvas(pdf, pagina=-1, motivos=None)`, que conta os caminhos da arte e acusa caminho grande demais (estampa inteira numa curva). Entra na conferência antes de entregar.
+
 ## v1.15.0 – 30/11/2026
 - Regra do usuário: tabela de fechamentos (cilindros) disponíveis e limite de cores, para criar e revisar artes. Corte individual: 28 (até 2 cores), 30 (3), 33 (3), 40 (1), 50 (2). Corte aleatório: 32 (4), 33 (3), 42 (2), 48 (2), 50 (2), 50,5 (4), 56 (4), 60 (4), 65 (4), 70 (4).
 - Padrão de criação: 33 e 42 (o 42 só até 2 cores). Qualquer outro fechamento exige aviso enfático de cilindro fora do padrão, com o motivo (quantidade de cores ou espaçamento próximo do pedido). Fechamento maior = custo maior (preferir o menor que serve); 28 tem qualidade um pouco inferior.

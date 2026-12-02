@@ -58,6 +58,11 @@ description: "Use ao criar, revisar ou entregar artes de papel de seda em flexog
   - em cima e embaixo, o corte é na linha da margem de 1 mm (ver "Margem de 1 mm na largura"), então a simetria é contada a partir dessas linhas;
   - isso mostra ao cliente que, no corte aleatório, as logos são cortadas nas bordas. Na entrega, conferir visualmente a simetria (corte de cima = corte de baixo, esquerda = direita);
   - se o pedido definir outra posição para a estampa, vale o pedido.
+- **Uma curva por motivo, nunca a estampa inteira num caminho só** (regra do usuário, 02/12/2026). Cada motivo (cada logo, cada desenho da estampa) é um caminho próprio no PDF (`beginPath` + `drawPath` por motivo), com os seus furos dentro dele (miolo do O, do B, vazados, ornamentos). Nunca juntar todos os motivos num único caminho:
+  - o Corel importa um caminho com tudo como uma curva combinada só: as logos vêm grudadas e não dá para mover ou apagar uma delas;
+  - para soltar, o usuário teria que usar "Separar curva" (Ctrl+K), que quebra cada letra: os furos viram objetos à parte, preenchidos na mesma cor, e os vazados saem chapados no clichê (mesmo que na tela pareça certo). Foi o que aconteceu na Libano 30x30 v1 (02/12/2026);
+  - com uma curva por motivo, no Corel cada logo já vem solta (no máximo "Desagrupar tudo"), com os vazados certos;
+  - antes de entregar, `ficha.conferir_curvas('saida.pdf')` (página da arte) tem que mostrar pelo menos um caminho por motivo desenhado e nenhum caminho com motivos demais (`ok=True`).
 - Arte a partir de imagem: se o motivo se repete na imagem, alinhar as cópias com precisão subpixel e tirar a média (fica mais nítido); separar as cores por desmistura linear (branco + tintas); contornar com marching squares e ajustar curvas Bézier (Schneider) com detecção de cantos. Conferir o desvio sobrepondo ao original e mostrar uma comparação ampliada.
 
 ## Padrão de entrega: PDF de 2 páginas
@@ -210,7 +215,7 @@ def resumo(r):
 
 ## Como gerar
 0. **Antes de tudo (arte nova):** conferir o nome com `conferir_nome.py` (ver "Conferir o nome da arte antes de criar"). Nome que já existe: parar e perguntar.
-1. Montar a arte como PDF de uma página em 1:1 (C x L mm) com cores especiais (reportlab `CMYKColorSep(..., spotName='PANTONE XXXX C')`). Fundo chapado: um retângulo do quadro inteiro. A estampa pode encostar nas bordas: o `gerar()` corta a arte a 1 mm em cima e embaixo e deixa o fundo inteiro.
+1. Montar a arte como PDF de uma página em 1:1 (C x L mm) com cores especiais (reportlab `CMYKColorSep(..., spotName='PANTONE XXXX C')`). Fundo chapado: um retângulo do quadro inteiro. Cada motivo num caminho próprio (`beginPath` + `drawPath` por logo/desenho, com os furos dentro), nunca a estampa inteira num caminho só (ver "Uma curva por motivo"). A estampa pode encostar nas bordas: o `gerar()` corta a arte a 1 mm em cima e embaixo e deixa o fundo inteiro.
 2. A logomarca da Sol Nascente já está embutida no `ficha.py` (`LOGO_SN`, vetorial, cores da marca) e o `gerar()` a coloca sozinho no quadrado da esquerda do cabeçalho: não passar `modelo` e não pedir ficha nem logo ao usuário. Toda ficha entregue tem que sair com essa logo. `carregar_modelo('<ficha>.pdf')` só se o usuário pedir para usar a logo de uma ficha específica.
 3. Salvar o código abaixo como `ficha.py` (usa `reportlab`, `pikepdf` e a fonte Liberation Sans, que tem as mesmas medidas da Arial) e rodar, por exemplo:
 ```python
@@ -223,7 +228,7 @@ ficha.gerar('arte.pdf', ficha.nome_arquivo('Nico e Pippa', '30x70', 2),
 ```
 4. Cor Pantone nova: buscar o Lab D50 (Solid Coated) e passar `lab_extra={'PANTONE XXXX C': (L, a, b)}`. Sem isso a separação sai certa, mas a amostra na tela fica preta. Ao abrir o PDF, o Corel troca o Lab pelo da paleta dele: se o usuário devolver um PDF exportado do Corel, copiar o Lab da Separation para o `PANTONE_LAB` (foi assim com a 172 C).
 5. Arte ou módulo avulso (sem ficha): `ficha.limpar_pdf('entrada.pdf', 'saida.pdf')` regrava na estrutura que o Corel abre e já corta a margem de 1 mm (`margem=0` para não cortar). SVG por cor: `ficha.pdf_para_svg('saida.pdf', 0, 'saida.svg')`.
-6. Antes de entregar: renderizar as duas páginas e conferir medidas, nomes das cores, passo x cilindro e emenda; `pdffonts` deve sair vazio; `ficha.conferir_cores('saida.pdf')` tem que voltar vazio (mesma definição de cada Pantone na ficha e na página 2) e, renderizando as duas páginas, a cor da arte na página 2 tem que ser igual à da arte dentro da ficha (regra do usuário, 24/11/2026: página 2 com cor diferente da página 1 não pode ser entregue); `ficha.conferir_margem('saida.pdf')` tem que dar cima e baixo de 1,00 mm ou mais (`ok=True`); conferir na página 1 que a logomarca da Sol Nascente aparece no quadrado da esquerda do cabeçalho. Gravar o PDF no Dropbox (ver "Guardar no Dropbox") e entregar o PDF (e o SVG por cor, se for montar no Corel).
+6. Antes de entregar: renderizar as duas páginas e conferir medidas, nomes das cores, passo x cilindro e emenda; `pdffonts` deve sair vazio; `ficha.conferir_cores('saida.pdf')` tem que voltar vazio (mesma definição de cada Pantone na ficha e na página 2) e, renderizando as duas páginas, a cor da arte na página 2 tem que ser igual à da arte dentro da ficha (regra do usuário, 24/11/2026: página 2 com cor diferente da página 1 não pode ser entregue); `ficha.conferir_margem('saida.pdf')` tem que dar cima e baixo de 1,00 mm ou mais (`ok=True`); `ficha.conferir_curvas('saida.pdf', motivos=N)` tem que dar `ok=True` (uma curva por motivo; N = quantos motivos aparecem na folha, inteiros ou cortados; os que ficam inteiros fora da folha são removidos pelo `gerar()` e não contam); conferir na página 1 que a logomarca da Sol Nascente aparece no quadrado da esquerda do cabeçalho. Gravar o PDF no Dropbox (ver "Guardar no Dropbox") e entregar o PDF (e o SVG por cor, se for montar no Corel).
 
 ## Guardar no Dropbox (toda arte gerada)
 Regra do usuário (19/11/2026). Todo PDF de arte gerado (v1, v2, ... e cada correção) vai para o Dropbox logo depois de gerado e conferido, antes de entregar. Não depende de aprovação.
@@ -2299,6 +2304,30 @@ def _aplicar_margem(pdf, page, margem=1.0):
         novo.append(Ins([], Op(op)))
     page.Contents = pdf.make_stream(pikepdf.unparse_content_stream(novo))
     return st
+
+
+def conferir_curvas(pdf_path, pagina=-1, motivos=None, max_area=None):
+    """Confere se a estampa da página (padrão: a última, a arte) tem uma curva por motivo, como o Corel precisa.
+    Conta os caminhos pintados (sem o fundo) e, em cada um, os subcaminhos e a área ocupada.
+    motivos: quantos motivos (logos/desenhos) foram desenhados; o número de caminhos tem que ser >= motivos.
+    max_area: maior caixa aceitável de um caminho em mm² (padrão: 1/4 da página); um caminho maior que isso
+    quase sempre é a estampa inteira numa curva só. Devolve dict(caminhos, maior_mm2, subcaminhos_max, ok)."""
+    pdf = pikepdf.open(pdf_path)
+    page = pdf.pages[pagina]
+    mb = [float(v) for v in page.MediaBox]
+    K = 25.4 / 72
+    area_pg = (mb[2] - mb[0]) * (mb[3] - mb[1]) * K * K
+    max_area = max_area or area_pg / 4
+    n, maior, subs_max = 0, 0.0, 0
+    for item in _caminhos(page):
+        if item[0] != 'path' or item[2] == 'n' or item[5] or not item[3] or _eh_fundo(item[3], mb):
+            continue
+        b = _caixa(item[3])
+        n += 1
+        maior = max(maior, (b[2] - b[0]) * (b[3] - b[1]) * K * K)
+        subs_max = max(subs_max, len(item[3]))
+    ok = maior <= max_area and (motivos is None or n >= motivos)
+    return dict(caminhos=n, maior_mm2=round(maior, 1), subcaminhos_max=subs_max, ok=ok)
 
 
 def conferir_margem(pdf_path, pagina=-1, margem=MARGEM_LARGURA):
