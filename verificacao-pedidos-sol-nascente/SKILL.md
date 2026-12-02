@@ -62,6 +62,7 @@ Leia a OC inteira antes de comparar. Para cada ponto, use um destes resultados:
    - Os nomes **não** precisam bater: o sistema do cliente usa a descrição dele e o nosso usa a nossa. Case pelo conteúdo: tipo de produto (papel de seda, etc.), formato/medidas, gramatura, cores, referência da arte e código do cliente, se houver. Não aponte diferença só de nome. Se não for possível casar com segurança, marque ⚠️ e diga por quê.
    - **Quantidade:** igual na mesma unidade: ✅. Em unidades diferentes (milheiro × unidade, caixa × folha, kg × folha), converta só quando a relação for evidente (1 milheiro = 1.000 unidades) e marque ⚠️ mostrando a conta. Sem relação evidente: ❌.
    - **Unidade de medida:** unidade da OC × `Unid` do item. Sinônimos (UN/UND/PC/PÇ; MIL/MILH/MILHEIRO; FL/FOLHA) contam como iguais.
+   - **`U.M.` não entra na conferência:** é a unidade padrão do cadastro do produto e pode mudar quando o item entra num pedido. A unidade que vale é a do campo `Unid`. `U.M.` diferente de `Unid` não é divergência nem atenção; não mencione.
    - **Preço unitário:** compare na mesma unidade. Diferença de até R$ 0,01 por unidade (arredondamento) é ✅. Acima disso: ❌, com os dois valores e a diferença total no item (diferença × quantidade).
    - **Total:** some os itens da OC e compare com `Total Pedido`. Explique a diferença (frete, IPI, desconto) quando a OC deixar claro.
    - Item da OC que não está no pedido, ou item do pedido que não está na OC: ❌.

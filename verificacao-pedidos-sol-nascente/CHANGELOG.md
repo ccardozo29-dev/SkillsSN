@@ -1,5 +1,8 @@
 # Changelog: verificacao-pedidos-sol-nascente
 
+## v1.2.1 – 02/12/2026
+- Unidade do item: conferir só o campo `Unid`. `U.M.` é a unidade padrão do produto e pode mudar no pedido; diferença entre `U.M.` e `Unid` não é apontada.
+
 ## v1.2.0 – 02/12/2026
 - Verificação 2 (consistência interna) para todo pedido, com ou sem OC: `vp.consistencia(d)`.
 - Rotina automática de hora em hora: pedidos novos desde 02/12/2026, controle por relatório em `SolNascente/Pedidos-Conferencias` no Drive, reconferência quando a OC é anexada depois.
