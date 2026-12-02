@@ -1,6 +1,6 @@
 ---
 name: verificacao-pedidos-sol-nascente
-description: Use para conferir pedidos do TeamDesk da Sol Nascente Papéis em busca de inconsistências. Verificação 1 (OC) compara a ordem de compra anexada (Anexar OC) com o pedido: prazo, itens, preços, unidades, quantidades, CNPJ, endereços, pagamento e frete CIF/FOB. A conferência de arte fica na skill arte-flexo-sol-nascente.
+description: Use para conferir pedidos do TeamDesk da Sol Nascente Papéis em busca de inconsistências. Verificação 1 (OC) compara a ordem de compra anexada com o pedido (prazo × Previsão OC, itens, preços, unidades, CNPJ, endereços, pagamento, frete); Verificação 2 confere a consistência interna do pedido. Rotina de hora em hora com e-mail por pedido novo. A conferência de arte fica na skill arte-flexo-sol-nascente.
 ---
 
 # Verificação de pedidos: Sol Nascente Papéis
@@ -14,6 +14,7 @@ Verificações disponíveis:
 | Nº | Nome | O que compara |
 |---|---|---|
 | 1 | OC | Ordem de compra do cliente (campo `Anexar OC`) × pedido |
+| 2 | Consistência | Campos do próprio pedido entre si e com o cadastro do cliente (vale com ou sem OC) |
 
 Quando o usuário pedir "verificar o pedido X" sem dizer qual verificação, rode todas as disponíveis.
 
@@ -80,6 +81,33 @@ Linguagem simples, sem JSON:
 5. Lista curta do que corrigir ou confirmar com o cliente, começando pelos ❌.
 
 Não corrija nada sozinho. Ofereça a correção pelo `teamdesk-sol-nascente`, quando couber.
+
+## Verificação 2: Consistência interna
+
+```python
+for st, item, valor, ref, det in vp.consistencia(d):   # d = vp.coletar(...)
+    ...
+```
+`consistencia` confere, para todo pedido (com ou sem OC): CNPJ do pedido × cadastro do cliente (outro estabelecimento é ❌), IE, "Faturar por" preenchido, itens com quantidade e preço (pedido interno ou AMOSTRA aceita preço zero), quantidade × preço = subtotal, soma dos itens = Total Itens, Total Pedido = itens + frete cobrado + taxas, tipo de frete CIF/FOB preenchido, transportadora, frete a cobrar com valor, FOB com cobrança de frete, forma e condição de pagamento, antecipado sem valor pago (ℹ️), OC anexada sem `Previsão OC` (❌) e OC não anexada (ℹ️). Status: OK / ATENÇÃO / ERRO / INFO.
+
+## Rotina automática (tarefa agendada de hora em hora)
+
+Confere cada pedido novo uma vez e manda um e-mail por pedido. **Só lê o TeamDesk.**
+
+1. **Pedidos candidatos:** `vp.pedidos_desde(<hoje − 3 dias>)`, nunca antes de **02/12/2026** (os anteriores já foram conferidos à mão). Ignore os criados há menos de 30 minutos (o comercial ainda pode estar preenchendo; eles entram na hora seguinte).
+2. **Já conferidos:** `search_files` com `parentId = '1ig-XDTClrko1eDxa4-FnPqg4AIc6nGSc' and modifiedTime > '<hoje − 7 dias>T00:00:00Z'` (pasta `Meu Drive/SolNascente/Pedidos-Conferencias`), seguindo o `nextPageToken`. Cada relatório tem o título `PED <chave> - <OK|INCONSISTENCIA> - <COM OC|SEM OC>.md`.
+   - Pedido sem relatório: conferir.
+   - Pedido com relatório `SEM OC` que agora tem OC anexada: conferir de novo (só a verificação 1 é nova, mas mande o relatório completo).
+   - Os demais: pular.
+3. **Conferir** cada pedido: `d = vp.coletar(<nº>)`, Verificação 2 (`vp.consistencia(d)`) e, se houver OC, a Verificação 1 lendo a OC inteira (texto ou imagens) com as regras acima.
+4. **Veredito:** qualquer ❌ ou ⚠️ (de qualquer verificação) = `OBSERVAR INCONSISTENCIAS`; só ✅, ➖ e ℹ️ = `CONSISTENCIA OK`.
+5. **E-mail, um por pedido:** `send_message` (Gmail) para `claudio@solnascentepapeis.com.br`.
+   - Assunto: `PEDIDO <nº curto> / CONSISTENCIA OK` ou `PEDIDO <nº curto> / OBSERVAR INCONSISTENCIAS` (nº curto = fim da chave, ex. `23573`; escrever exatamente assim, sem acento).
+   - `htmlBody` enxuto: título com pedido, cliente, total e "com OC nº X" ou "sem OC"; linha de resultado; tabela **Observações** (só ❌ e ⚠️, com o que está na OC, o que está no pedido e o que fazer); depois a tabela completa das verificações 1 e 2 (`<table border="1" cellpadding="4" cellspacing="0">`, sem CSS pesado). ℹ️ (ex.: prazo do sistema depois da data da OC) entra na tabela completa e numa linha "Informações". `body` = mesma coisa em texto simples.
+6. **Relatório no Drive**, só depois do e-mail enviado: `create_file` em `1ig-XDTClrko1eDxa4-FnPqg4AIc6nGSc`, título `PED <chave> - <OK|INCONSISTENCIA> - <COM OC|SEM OC>.md`, `contentMimeType: text/markdown`, `disableConversionToGoogleType: true`, conteúdo = o relatório em markdown. Se o e-mail falhar, não publique (o pedido volta na próxima hora).
+7. **Resposta final:** uma linha por pedido conferido (✅/❌, pedido, cliente, problema em poucas palavras). Nenhum pedido novo: "Nenhum pedido novo." e encerre.
+
+Falha de acesso (TeamDesk, Drive, Gmail, GitHub): não publique relatório dos pedidos afetados e diga o que falhou.
 
 ## verifica_pedido.py
 ```python
@@ -215,4 +243,102 @@ def resumo(d):
             partes.append('Imagens para leitura visual: ' + ', '.join(oc['imagens']))
         partes.append(oc['texto'])
     return '\n\n'.join(partes)
+
+
+# ---------------------------------------------------------------- rotina automática
+def pedidos_desde(ano, mes, dia):
+    """Pedidos criados a partir da data (mais antigos primeiro): [{Pedido #, Empresa, Criado em, tem_oc}]."""
+    r = td.consultar('Pedido', ['Pedido #', 'Empresa', 'Criado em', COL_OC, 'Situação'],
+                     filtro=f'ToDate([Criado em])>=Date({ano},{mes},{dia})', ordem=['Criado em//ASC'])
+    return [dict(chave=x['Pedido #'], empresa=x['Empresa'], criado=x['Criado em'], situacao=x['Situação'],
+                 tem_oc=bool(x.get(COL_OC))) for x in r]
+
+
+def _n(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _dig(v):
+    return re.sub(r'\D', '', str(v or ''))
+
+
+def consistencia(d):
+    """Verificação 2: consistência interna do pedido (vale com ou sem OC).
+    Devolve [(status, item, pedido, referência, detalhe)], status em OK / ATENÇÃO / ERRO / INFO."""
+    p, itens, cli = d['pedido'], d['itens'], d['cliente'] or {}
+    out = []
+    add = lambda st, item, val='', ref='', det='': out.append((st, item, str(val or ''), str(ref or ''), det))
+
+    amostra = 'AMOSTRA' in str(p.get('OC') or '').upper() or any(
+        x in str(p.get('Empresa') or '').upper() for x in ('SOL NASCENTE PAPEIS', 'FIBRA PAPEIS'))
+    if amostra:
+        add('INFO', 'Pedido interno / amostra', p.get('OC') or p.get('Empresa'), '', 'Preço zero aceito.')
+    if p.get('Situação') != 'NORMAL':
+        add('INFO', 'Situação', p.get('Situação'), '', 'Pedido não está NORMAL.')
+    # cliente
+    cnpj_p, cnpj_c = _dig(p.get('CNPJ') or p.get('CNPJ Padrão')), _dig(cli.get('CNPJ / CPF'))
+    if not cnpj_p:
+        add('ERRO', 'CNPJ do pedido', 'vazio', cnpj_c)
+    elif cnpj_c and cnpj_p != cnpj_c:
+        add('ERRO', 'CNPJ pedido × cadastro', cnpj_p, cnpj_c,
+            'Mesma raiz, outro estabelecimento.' if cnpj_p[:8] == cnpj_c[:8] else 'CNPJ diferente do cadastro do cliente.')
+    else:
+        add('OK', 'CNPJ', cnpj_p, cnpj_c)
+    ie_p, ie_c = _dig(p.get('I.E.') or p.get('IE Padrão')), _dig(cli.get('I.E.'))
+    if ie_p and ie_c and ie_p.lstrip('0') != ie_c.lstrip('0'):
+        add('ATENÇÃO', 'IE pedido × cadastro', p.get('I.E.'), cli.get('I.E.'))
+    if not (p.get('Faturar por') or p.get('Faturar por padrão')):
+        add('ERRO', 'Faturar por', 'vazio', '', 'Não dá para saber qual empresa emite a nota.')
+    else:
+        add('OK', 'Faturar por', p.get('Faturar por') or p.get('Faturar por padrão'))
+    # itens e totais
+    if not itens:
+        add('ERRO', 'Itens', 'nenhum item no pedido')
+    soma = 0.0
+    for it in itens:
+        q, v, s = _n(it.get('Qtd')), _n(it.get('Valor')), _n(it.get('Sub Total'))
+        nome = f"{it.get('Nome') or it.get('Produto')} {it.get('Formato') or ''}".strip()
+        if not q or (not v and not amostra):
+            add('ERRO', f'{nome}: qtd/preço', f'{q} × {v}', '', 'Item sem quantidade ou sem preço.')
+        elif s is not None and abs(round(q * v, 2) - s) > 0.02:
+            add('ERRO', f'{nome}: qtd × preço', f'{q:g} × {v:.2f} = {q * v:.2f}', f'subtotal {s:.2f}')
+        if not it.get('Unid'):
+            add('ATENÇÃO', f'{nome}: unidade', 'vazia')
+        soma += s or 0
+    ti, tp = _n(p.get('Total Itens')), _n(p.get('Total Pedido'))
+    frete, taxas = _n(p.get('R$ Frete')) or 0, _n(p.get('Taxas extras')) or 0
+    cobra = (p.get('Cobrar Frete') or '').upper().startswith('S')
+    if ti is not None and abs(ti - soma) > 0.02:
+        add('ERRO', 'Total dos itens', f'{soma:.2f}', f'Total Itens {ti:.2f}')
+    if tp is not None and ti is not None:
+        esperado = round(ti + (frete if cobra else 0) + taxas, 2)
+        add('OK' if abs(esperado - tp) <= 0.02 else 'ATENÇÃO', 'Total do pedido', f'{tp:.2f}',
+            f'itens {ti:.2f} + frete {frete if cobra else 0:.2f} + taxas {taxas:.2f} = {esperado:.2f}')
+    # frete
+    tf = (p.get('Tipo de Frete') or '').upper()
+    if tf not in ('CIF', 'FOB'):
+        add('ERRO', 'Tipo de frete', p.get('Tipo de Frete') or 'vazio')
+    if not p.get('Transportadora') and not p.get('Coleta por'):
+        add('ATENÇÃO', 'Transportadora', 'vazia')
+    if cobra and not frete:
+        add('ERRO', 'Frete', 'Cobrar frete SIM', 'R$ Frete vazio', 'Frete a cobrar sem valor.')
+    if tf == 'FOB' and cobra:
+        add('ATENÇÃO', 'Frete', 'FOB', 'Cobrar frete SIM', 'Em FOB o frete é do cliente.')
+    # pagamento
+    pag = (p.get('Pagamento') or '').upper()
+    if not pag:
+        add('ERRO', 'Pagamento', 'vazio')
+    if not p.get('Condições'):
+        add('ATENÇÃO', 'Condições', 'vazio', '', 'Sem prazo de pagamento.')
+    if 'ANTECIPADO' in pag and not _n(p.get('Valor pago')):
+        add('INFO', 'Pagamento antecipado', 'aguardando', '', 'Valor pago ainda não lançado.')
+    # OC
+    if not d['oc']:
+        add('INFO', 'OC', 'não anexada', '', 'Pedido sem OC: conferida só a consistência interna.')
+    elif not p.get('Previsão OC'):
+        add('ERRO', 'Previsão OC', 'vazia', '', 'OC anexada sem o prazo dela lançado em Previsão OC.')
+    return out
 ```

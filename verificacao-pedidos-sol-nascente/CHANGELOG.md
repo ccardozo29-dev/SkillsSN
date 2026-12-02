@@ -1,5 +1,11 @@
 # Changelog: verificacao-pedidos-sol-nascente
 
+## v1.2.0 – 02/12/2026
+- Verificação 2 (consistência interna) para todo pedido, com ou sem OC: `vp.consistencia(d)`.
+- Rotina automática de hora em hora: pedidos novos desde 02/12/2026, controle por relatório em `SolNascente/Pedidos-Conferencias` no Drive, reconferência quando a OC é anexada depois.
+- E-mail por pedido para claudio@solnascentepapeis.com.br: `PEDIDO <nº> / CONSISTENCIA OK` ou `PEDIDO <nº> / OBSERVAR INCONSISTENCIAS`.
+- `vp.pedidos_desde(ano, mes, dia)`; pedido interno ou AMOSTRA aceita preço zero.
+
 ## v1.1.0 – 02/12/2026
 - Prazo: a data de entrega da OC é conferida contra `Previsão OC` (campo onde o comercial lança o prazo pedido pelo cliente), e não mais contra `Prazo Cliente`.
 - `Previsão` (produção) e `Prazo Cliente` (entrega) são calculados pelo sistema: não são divergência; quando o `Prazo Cliente` cai depois da data da OC, sai como informação (ℹ️) para o comercial avaliar.
