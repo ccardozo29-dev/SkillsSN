@@ -1,5 +1,8 @@
 # Changelog: verificacao-pedidos-sol-nascente
 
+## v1.4.0 – 03/12/2026
+- Reajuste de preço: o pedido pode ficar acima da OC em até 10% (reajuste informado ao cliente, que manda a OC com o preço antigo): ✅ com o percentual informado, fora das Observações. Mais de 10% acima, ou qualquer valor abaixo da OC: ❌. Diferença de total explicada só por arredondamento de quantidade e/ou reajuste de até 10%: ℹ️.
+
 ## v1.3.0 – 03/12/2026
 - Regra de quantidade: milheiro e resma só em múltiplos de 0,5; KG só inteiro. Na verificação 1, a quantidade da OC é arredondada para cima (0,2/0,3 MIL → 0,5; 2,7 MIL → 3; 5,1 MIL → 5,5) antes de comparar: pedido igual ao arredondado é ✅, e a diferença de total causada só pelo arredondamento é ℹ️. Na verificação 2, item fora da regra é ❌.
 
