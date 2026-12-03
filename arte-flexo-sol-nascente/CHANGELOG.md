@@ -1,5 +1,9 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.17.0 – 03/12/2026
+- Regra do usuário: com fundo chapado de cor um pouco escura, os elementos claros impressos por cima (ex.: branco sobre azul) ficam puxados para a cor do fundo. Na arte, esses elementos levam uns 30% de transparência (`setFillAlpha(0.7)`), com o fundo opaco por baixo para nenhuma outra cor (grade, listras) aparecer através deles.
+- Observações da ficha: avisar o cliente que o branco (ou a cor clara) fica levemente puxado para o fundo na impressão. Primeiro caso: HiDogz 2026 v2.
+
 ## v1.16.0 – 02/12/2026
 - Regra do usuário: uma curva por motivo. Cada logo/desenho da estampa é um caminho próprio no PDF, com os seus furos; nunca a estampa inteira num caminho só. No Corel, um caminho único vira uma curva combinada, e o "Separar curva" (Ctrl+K) quebra as letras e tampa os vazados (caso Libano 30x30 v1).
 - `ficha.py`: nova função `conferir_curvas(pdf, pagina=-1, motivos=None)`, que conta os caminhos da arte e acusa caminho grande demais (estampa inteira numa curva). Entra na conferência antes de entregar.
