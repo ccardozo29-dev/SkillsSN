@@ -90,7 +90,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - Totais: produtos, frete (Cobrar Frete SIM = valor do "R$ Frete"; NÃO = zero na nota), total da nota = Total Pedido.
 - **Frete CIF/FOB** (sempre conferido): "Tipo de Frete" do pedido (ou o padrão do cliente) × modalidade da nota. CIF = modFrete 0, FOB = 1; transporte próprio (3/4) é ⚠️; pedido sem tipo é ⚠️; trocado é ❌. Frete cobrado na nota em pedido FOB: ⚠️.
 - **Transportadora** (sempre conferida): "Transportadora" do pedido (ou a padrão do cliente) × transportadora da nota, por nome (aceita abreviação: "BRASPRESS" = "BRASPRESS TRANSP URGENTES LTDA"). Diferente: ❌. Pedido com transportadora e nota sem: ❌.
-  - **Apelidos** (tabela `TRANSPORTADORA_APELIDOS`): **"CIF NH" = SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA** (rota CIF até Novo Hamburgo). Apelidos novos que o usuário informar entram nessa tabela.
+  - **Apelidos** (tabela `TRANSPORTADORA_APELIDOS`): **"CIF NH" = "BATISTENSE" = SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA** (Batistense é o nome fantasia da Souza & Clemes; CIF NH é a rota CIF até Novo Hamburgo feita por ela). Apelidos novos que o usuário informar entram nessa tabela.
   - Retirada pelo cliente só quando o próprio campo Transportadora diz isso ("O PRÓPRIO", "RETIRA"), ou quando ele está vazio e "Coleta por" é "O PRÓPRIO": aí nota sem transportadora é OK. "Coleta por: O PRÓPRIO" junto com uma transportadora (ex. "CIF NH") **não** é retirada. "Coleta por" com outra transportadora (ex. "LS CARGAS") aparece como ℹ️ (coleta / redespacho).
 - Volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
 - **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. **Faturas ainda não lançadas** (nenhuma fatura no pedido e o prazo ainda não passou: 18h do próximo dia útil após a emissão): ℹ️ "aguardando faturas", sem ❌; o relatório recebe `AGUARDANDO FATURAS` no nome e a nota é reconferida depois do prazo, quando a falta vira ❌. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). **Banco emissor de cada boleto** (campo Emissor da fatura) conforme o "Faturar por" do pedido: FIBRA → `BB - FIBRA`; SOL NASCENTE (matriz ou filial) → `BB - MATRIZ`. Qualquer outro emissor é ❌ (o dinheiro cairia na conta da outra empresa). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
@@ -170,8 +170,11 @@ UNIDADES_EM_FOLHAS = {'UN': 1, 'RESMA': 400, 'MIL': 1000}
 
 # Nome usado no pedido (campo Transportadora) → nomes da transportadora na nota.
 # "CIF NH" é a rota CIF até Novo Hamburgo, feita pela Souza & Clemes.
+# "BATISTENSE" é o nome fantasia da Souza & Clemes.
 TRANSPORTADORA_APELIDOS = {
-    'CIF NH': ['SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA', 'SOUZA CLEMES'],
+    'CIF NH': ['SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA', 'SOUZA CLEMES', 'BATISTENSE'],
+    'BATISTENSE': ['SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA', 'SOUZA CLEMES', 'BATISTENSE'],
+    'SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA': ['SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA', 'SOUZA CLEMES', 'BATISTENSE'],
 }
 RETIRADA = ('O PROPRIO', 'CLIENTE RETIRA', 'RETIRA', 'RETIRADA')
 

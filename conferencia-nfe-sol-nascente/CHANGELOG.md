@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.6.1 (03/12/2026)
+- Transportadora: "BATISTENSE" é o nome fantasia da SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA. Pedido com BATISTENSE e nota com Souza & Clemes (ou o contrário) conferem como a mesma transportadora; "CIF NH" também aceita BATISTENSE na nota.
+
 ## 1.6.0 (03/12/2026)
 - Fibra (Simples Nacional) fica no Simples para o IBS/CBS (pagos no DAS, sem regime regular). As notas da Fibra deixam de ser conferidas pelas alíquotas do regime normal (0,1% / 0,9%) e passam a ser conferidas pelo grupo do Simples da NT 2026.005 (gTribSN, alíquota efetiva): grupo do regime normal é informação até 13/12/2026, atenção de 14/12/2026 a 28/02/2027 e divergência a partir de 01/03/2027 (obrigação do Simples na NF-e). Com o grupo do Simples: contas por item, cAtivSN e totais. Chave `SIMPLES_REGIME_REGULAR` no script, caso a Fibra opte pelo regime regular no futuro.
 - Testada com as NF 7103 (Fibra) e 21083 (matriz) e com variações da 7103 em 15/12/2026, 02/03/2027 e com o grupo gTribSN.
