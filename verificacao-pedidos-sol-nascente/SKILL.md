@@ -60,11 +60,12 @@ Leia a OC inteira antes de comparar. Para cada ponto, use um destes resultados:
    - **`Previsão` (produção) e `Prazo Cliente` (entrega) são calculados pelo sistema**, com o prazo de produção da empresa: não são erro de digitação e não se marcam como divergência. A empresa tenta atender a data da OC quando é viável; senão, a meta é cumprir a `Previsão` e o `Prazo Cliente`. Quando o `Prazo Cliente` cair depois da data da OC, informe como ℹ️ ("pelo prazo do sistema, entrega X dias depois do pedido na OC"), para o comercial avaliar se negocia com o cliente ou antecipa.
 3. **Itens:** case cada item da OC com um item do pedido.
    - Os nomes **não** precisam bater: o sistema do cliente usa a descrição dele e o nosso usa a nossa. Case pelo conteúdo: tipo de produto (papel de seda, etc.), formato/medidas, gramatura, cores, referência da arte e código do cliente, se houver. Não aponte diferença só de nome. Se não for possível casar com segurança, marque ⚠️ e diga por quê.
-   - **Quantidade:** igual na mesma unidade: ✅. Em unidades diferentes (milheiro × unidade, caixa × folha, kg × folha), converta só quando a relação for evidente (1 milheiro = 1.000 unidades) e marque ⚠️ mostrando a conta. Sem relação evidente: ❌.
+   - **Arredondamento de quantidade (regra da empresa):** em **milheiro (MIL) e resma** o pedido só tem múltiplos de **0,5**; em **KG**, só números **inteiros**. A quantidade da OC é arredondada **para cima** até o próximo múltiplo: 0,2 ou 0,3 MIL → 0,5 MIL; 2,7 MIL → 3 MIL; 5,1 MIL → 5,5 MIL; 12,3 KG → 13 KG. Converta primeiro para a unidade do pedido (ex.: 200 unidades = 0,2 MIL) e depois arredonde. Pedido igual à quantidade arredondada: ✅, com a conta na tabela completa (ex.: "OC 0,2 MI → 0,5 MIL pela regra de múltiplos de 0,5"). Não é divergência nem atenção.
+   - **Quantidade:** igual na mesma unidade, ou igual à quantidade da OC arredondada pela regra acima: ✅. Pedido diferente da quantidade arredondada (ex.: OC 2,7 MIL e pedido 3,5 MIL, ou OC 2,7 MIL e pedido 2,5 MIL): ❌, mostrando a quantidade esperada. Em unidades diferentes (milheiro × unidade, caixa × folha, kg × folha), converta só quando a relação for evidente (1 milheiro = 1.000 unidades) e marque ⚠️ mostrando a conta. Sem relação evidente: ❌.
    - **Unidade de medida:** unidade da OC × `Unid` do item. Sinônimos (UN/UND/PC/PÇ; MIL/MILH/MILHEIRO; FL/FOLHA) contam como iguais.
    - **`U.M.` não entra na conferência:** é a unidade padrão do cadastro do produto e pode mudar quando o item entra num pedido. A unidade que vale é a do campo `Unid`. `U.M.` diferente de `Unid` não é divergência nem atenção; não mencione.
    - **Preço unitário:** compare na mesma unidade. Diferença de até R$ 0,01 por unidade (arredondamento) é ✅. Acima disso: ❌, com os dois valores e a diferença total no item (diferença × quantidade).
-   - **Total:** some os itens da OC e compare com `Total Pedido`. Explique a diferença (frete, IPI, desconto) quando a OC deixar claro.
+   - **Total:** some os itens da OC e compare com `Total Pedido`. Explique a diferença (frete, IPI, desconto) quando a OC deixar claro. Diferença causada só pelo arredondamento de quantidade (preços iguais): ℹ️, mostrando o total da OC recalculado com as quantidades arredondadas.
    - Item da OC que não está no pedido, ou item do pedido que não está na OC: ❌.
 4. **Endereços**, quando a OC trouxer endereço de entrega ou de cobrança: compare com o endereço do Cliente e com qualquer endereço de entrega do pedido. Compare CEP pelos dígitos. Logradouro, número e cidade devem bater, aceitando abreviações (R./Rua, Av./Avenida) e acentos. Entrega em endereço diferente do cadastro sem esse endereço registrado no pedido: ❌ (o caminhão vai para o lugar errado).
 5. **Condição de pagamento:** OC × `Condições` (prazos) e `Pagamento` (FATURADO, ANTECIPADO, CARTÃO) do pedido. Compare pelo conteúdo: mesmos prazos em dias (28/35/42 DDL = 28/35/42 dias), mesma forma (boleto, depósito, antecipado). Diferença de prazo ou de forma: ❌.
@@ -89,7 +90,7 @@ Não corrija nada sozinho. Ofereça a correção pelo `teamdesk-sol-nascente`, q
 for st, item, valor, ref, det in vp.consistencia(d):   # d = vp.coletar(...)
     ...
 ```
-`consistencia` confere, para todo pedido (com ou sem OC): CNPJ do pedido × cadastro do cliente (outro estabelecimento é ❌), IE, "Faturar por" preenchido, itens com quantidade e preço (pedido interno ou AMOSTRA aceita preço zero), quantidade × preço = subtotal, soma dos itens = Total Itens, Total Pedido = itens + frete cobrado + taxas, tipo de frete CIF/FOB preenchido, transportadora, frete a cobrar com valor, FOB com cobrança de frete, forma e condição de pagamento, antecipado sem valor pago (ℹ️), OC anexada sem `Previsão OC` (❌) e OC não anexada (ℹ️). Status: OK / ATENÇÃO / ERRO / INFO.
+`consistencia` confere, para todo pedido (com ou sem OC): CNPJ do pedido × cadastro do cliente (outro estabelecimento é ❌), IE, "Faturar por" preenchido, itens com quantidade e preço (pedido interno ou AMOSTRA aceita preço zero), quantidade × preço = subtotal, soma dos itens = Total Itens, Total Pedido = itens + frete cobrado + taxas, quantidade em múltiplo de 0,5 para MIL/RESMA e inteira para KG (fora da regra é ❌), tipo de frete CIF/FOB preenchido, transportadora, frete a cobrar com valor, FOB com cobrança de frete, forma e condição de pagamento, antecipado sem valor pago (ℹ️), OC anexada sem `Previsão OC` (❌) e OC não anexada (ℹ️). Status: OK / ATENÇÃO / ERRO / INFO.
 
 ## Rotina automática (tarefa agendada de hora em hora)
 
@@ -306,6 +307,11 @@ def consistencia(d):
             add('ERRO', f'{nome}: qtd/preço', f'{q} × {v}', '', 'Item sem quantidade ou sem preço.')
         elif s is not None and abs(round(q * v, 2) - s) > 0.02:
             add('ERRO', f'{nome}: qtd × preço', f'{q:g} × {v:.2f} = {q * v:.2f}', f'subtotal {s:.2f}')
+        un = str(it.get('Unid') or '').upper()
+        if q and un in ('MIL', 'MILH', 'MILHEIRO', 'RESMA', 'RES', 'RS') and abs(q * 2 - round(q * 2)) > 1e-6:
+            add('ERRO', f'{nome}: quantidade', f'{q:g} {un}', 'múltiplo de 0,5', 'Milheiro e resma só em múltiplos de 0,5.')
+        elif q and un in ('KG', 'QUILO', 'KILO') and abs(q - round(q)) > 1e-6:
+            add('ERRO', f'{nome}: quantidade', f'{q:g} {un}', 'inteiro', 'KG só em números inteiros.')
         if not it.get('Unid'):
             add('ATENÇÃO', f'{nome}: unidade', 'vazia')
         soma += s or 0

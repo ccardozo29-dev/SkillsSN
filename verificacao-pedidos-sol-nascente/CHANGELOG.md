@@ -1,5 +1,8 @@
 # Changelog: verificacao-pedidos-sol-nascente
 
+## v1.3.0 – 03/12/2026
+- Regra de quantidade: milheiro e resma só em múltiplos de 0,5; KG só inteiro. Na verificação 1, a quantidade da OC é arredondada para cima (0,2/0,3 MIL → 0,5; 2,7 MIL → 3; 5,1 MIL → 5,5) antes de comparar: pedido igual ao arredondado é ✅, e a diferença de total causada só pelo arredondamento é ℹ️. Na verificação 2, item fora da regra é ❌.
+
 ## v1.2.1 – 02/12/2026
 - Unidade do item: conferir só o campo `Unid`. `U.M.` é a unidade padrão do produto e pode mudar no pedido; diferença entre `U.M.` e `Unid` não é apontada.
 
