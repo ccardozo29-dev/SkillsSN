@@ -1,5 +1,9 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.6.0 (03/12/2026)
+- Fibra (Simples Nacional) fica no Simples para o IBS/CBS (pagos no DAS, sem regime regular). As notas da Fibra deixam de ser conferidas pelas alíquotas do regime normal (0,1% / 0,9%) e passam a ser conferidas pelo grupo do Simples da NT 2026.005 (gTribSN, alíquota efetiva): grupo do regime normal é informação até 13/12/2026, atenção de 14/12/2026 a 28/02/2027 e divergência a partir de 01/03/2027 (obrigação do Simples na NF-e). Com o grupo do Simples: contas por item, cAtivSN e totais. Chave `SIMPLES_REGIME_REGULAR` no script, caso a Fibra opte pelo regime regular no futuro.
+- Testada com as NF 7103 (Fibra) e 21083 (matriz) e com variações da 7103 em 15/12/2026, 02/03/2027 e com o grupo gTribSN.
+
 ## 1.5.0 (02/12/2026)
 - Nota com vários pedidos nas observações ("PEDIDO 23535 23558 23499"): todos são buscados e a nota é conferida contra a soma deles (itens, totais, frete, peso e faturas); situação e nº da NF conferidos em cada pedido. Assunto do e-mail traz todos: `NF: 21072 / PEDIDOS: 23535, 23558, 23499 / ...`.
 - Transportadora: "CIF NH" = SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA (tabela de apelidos). "Coleta por: O PRÓPRIO" junto com uma transportadora não é mais lido como retirada pelo cliente; outra transportadora em "Coleta por" aparece como redespacho (informação).

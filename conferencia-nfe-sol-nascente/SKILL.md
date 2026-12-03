@@ -75,6 +75,10 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - Alíquotas do ano na tributação integral (tabela `ALIQ_IBSCBS`; 2026: CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%). Diferente: ❌. Ano sem alíquota cadastrada: confere só as contas.
 - Valor = base × alíquota em CBS, IBS estadual e municipal; IBS = estadual + municipal; soma dos itens = totais da nota. Diferença: ❌.
 - Base de cálculo = produtos + frete + seguro + outras despesas − desconto − ICMS/PIS/COFINS (LC 214/2025, art. 12; NT 2025.002). Base sem o frete cobrado na nota: ⚠️ (ajustar no Campus e confirmar com a contabilidade); outra diferença: ⚠️.
+- **Fibra (Simples Nacional, CRT 1) fica no Simples:** IBS/CBS pagos no DAS, **sem** regime regular (`SIMPLES_REGIME_REGULAR = False`). A nota da Fibra não é conferida pelas alíquotas 0,1% / 0,9%, e sim pelo grupo próprio do Simples (`gTribSN` com `gIBSSN`/`gCBSSN` e `cAtivSN`, NT 2026.005):
+  - Grupo do regime normal (`gIBSCBS`) na nota da Fibra: ℹ️ até 13/12/2026 (o grupo do Simples ainda não está em produção), ⚠️ de 14/12/2026 a 28/02/2027 (ajustar o Campus), ❌ a partir de 01/03/2027 (obrigação do Simples na NF-e). Nota declarando regime regular (`tpRegimeIBSCBS = 1`): ⚠️/❌ pelo mesmo motivo.
+  - Com `gTribSN`: contas valor = (produto + frete + seguro + outras − desconto) × alíquota efetiva (diferença: ⚠️), `cAtivSN` presente, total do Simples em `IBSCBSTot` (ausente: ⚠️, rejeição 1275) e soma dos itens = total (❌). A alíquota efetiva do DAS não é conferida, só as contas.
+  - Sem IBS/CBS: ℹ️ até 28/02/2027; ⚠️ a partir de 01/03/2027.
 
 **Pedido no TeamDesk** (chave `I<AAAAMM>-<nº>`, achada pelo fim do número)
 - **Nota com vários pedidos:** busca todos e confere a nota contra a **soma** deles (`juntar_pedidos`): itens de todos os pedidos, totais, frete, valor pago, peso sugerido e faturas somados. Situação, "Nota Fiscal" e "Faturado em" são conferidos em cada pedido. Faturar por, tipo de frete, transportadora, condição, pagamento ou cobrar frete diferentes entre os pedidos: ⚠️ (conferido pelo primeiro). Volumes somados que não batem com a nota: só ℹ️ (os volumes costumam ser consolidados). Pedido não encontrado: ❌ e a comparação de itens/totais não é feita.
@@ -146,6 +150,14 @@ EMISSOR_FATURA = {'FIBRA': 'BB - FIBRA', 'MATRIZ': 'BB - MATRIZ', 'FILIAL': 'BB 
 # as alíquotas forem fixadas; ano sem alíquota cadastrada só confere as contas, não a alíquota.
 ALIQ_IBSCBS = {2026: dict(CBS=0.9, IBSUF=0.1, IBSMun=0.0)}
 INICIO_IBSCBS = date(2026, 1, 1)
+
+# Emitente do Simples Nacional (CRT 1: a Fibra). A Fibra FICA NO SIMPLES para o IBS/CBS (pagos no DAS, sem
+# opção pelo regime regular; informado pelo usuário em 03/12/2026). Na NF-e o Simples usa o grupo próprio
+# gTribSN (gIBSSN/gCBSSN, alíquota efetiva) da NT 2026.005, e não o gIBSCBS do regime normal (0,1% / 0,9%).
+# Se um dia a Fibra optar pelo regime regular, troque para True: a nota passa a ser conferida como a da Sol Nascente.
+SIMPLES_REGIME_REGULAR = False
+INICIO_GRUPO_SN = date(2026, 12, 14)   # campos da NT 2026.005 em produção na NF-e
+OBRIG_IBSCBS_SN = date(2027, 3, 1)     # obrigação do Simples na NF-e (Ato Conjunto RFB/CGIBS nº 4/2026, red. Ato nº 7)
 
 UNIDADES = {'UN': 'UN', 'UND': 'UN', 'UNID': 'UN', 'UNIDADE': 'UN', 'FL': 'UN', 'FLS': 'UN', 'FOLHA': 'UN',
             'FOLHAS': 'UN', 'PC': 'UN', 'PCT': 'PCT',
@@ -238,6 +250,21 @@ def parecido(a, b):
 
 
 # ----------------------------------------------------------------- leitura do XML
+def _achar(base, nome):
+    """Primeiro elemento com esse nome (sem namespace) em qualquer nível abaixo de base."""
+    if base is None:
+        return None
+    for e in base.iter():
+        if isinstance(e.tag, str) and e.tag.rsplit('}', 1)[-1] == nome:
+            return e
+    return None
+
+
+def _texto(base, nome):
+    e = _achar(base, nome)
+    return e.text.strip() if e is not None and e.text else None
+
+
 def pedidos_das_obs(texto):
     """Todos os pedidos citados: 'PEDIDO 23535 23558 23499 C/C' → ['23535', '23558', '23499']."""
     out = []
@@ -285,7 +312,14 @@ def ler_nfe(caminho):
                           pIBSUF=num(t('n:gIBSCBS/n:gIBSUF/n:pIBSUF', ib)), vIBSUF=num(t('n:gIBSCBS/n:gIBSUF/n:vIBSUF', ib)),
                           pIBSMun=num(t('n:gIBSCBS/n:gIBSMun/n:pIBSMun', ib)), vIBSMun=num(t('n:gIBSCBS/n:gIBSMun/n:vIBSMun', ib)),
                           vIBS=num(t('n:gIBSCBS/n:vIBS', ib)),
-                          pCBS=num(t('n:gIBSCBS/n:gCBS/n:pCBS', ib)), vCBS=num(t('n:gIBSCBS/n:gCBS/n:vCBS', ib)))
+                          pCBS=num(t('n:gIBSCBS/n:gCBS/n:pCBS', ib)), vCBS=num(t('n:gIBSCBS/n:gCBS/n:vCBS', ib)),
+                          gIBSCBS=ib.find('n:gIBSCBS', NS) is not None)
+        # grupo do Simples Nacional (NT 2026.005): gTribSN com gIBSSN/gCBSSN; procurado por nome, onde estiver
+        sn = None
+        gsn = _achar(det, 'gTribSN')
+        if gsn is not None:
+            sn = dict(pIBSSN=num(_texto(gsn, 'pIBSSN')), vIBSSN=num(_texto(gsn, 'vIBSSN')),
+                      pCBSSN=num(_texto(gsn, 'pCBSSN')), vCBSSN=num(_texto(gsn, 'vCBSSN')))
         itens.append(dict(n=det.get('nItem'), cProd=t('n:cProd', p), xProd=t('n:xProd', p), NCM=t('n:NCM', p),
                           CFOP=t('n:CFOP', p), uCom=t('n:uCom', p), qCom=num(t('n:qCom', p)),
                           vUnCom=num(t('n:vUnCom', p)), vProd=num(t('n:vProd', p)),
@@ -294,7 +328,7 @@ def ler_nfe(caminho):
                           # tributos que saem da base do IBS/CBS (ICMS, FCP, PIS, COFINS)
                           vDeduzBase=round(soma_imp('vICMS') + soma_imp('vFCP') + soma_imp('vICMSUFDest')
                                            + soma_imp('vFCPUFDest') + soma_imp('vPIS') + soma_imp('vCOFINS'), 2),
-                          vII=soma_imp('vII'), ibscbs=ibscbs))
+                          vII=soma_imp('vII'), ibscbs=ibscbs, sn=sn, cAtivSN=_texto(det, 'cAtivSN')))
     tot = inf.find('n:total/n:ICMSTot', NS)
     totais = {k: num(t('n:' + k, tot)) or 0.0 for k in
               ('vProd', 'vFrete', 'vSeg', 'vDesc', 'vOutro', 'vIPI', 'vST', 'vFCPST', 'vII', 'vIPIDevol', 'vNF')}
@@ -304,6 +338,10 @@ def ler_nfe(caminho):
         ibscbs_tot = dict(vBC=num(t('n:vBCIBSCBS', ibt)), vIBSUF=num(t('n:gIBS/n:gIBSUF/n:vIBSUF', ibt)),
                           vIBSMun=num(t('n:gIBS/n:gIBSMun/n:vIBSMun', ibt)), vIBS=num(t('n:gIBS/n:vIBS', ibt)),
                           vCBS=num(t('n:gCBS/n:vCBS', ibt)))
+    sn_tot = None
+    gsn_tot = _achar(ibt, 'gTribSN') if ibt is not None else None
+    if gsn_tot is not None:
+        sn_tot = dict(vIBSSN=num(_texto(gsn_tot, 'vIBSSN')), vCBSSN=num(_texto(gsn_tot, 'vCBSSN')))
     tr = inf.find('n:transp', NS)
     transp = dict(modFrete=t('n:modFrete', tr), CNPJ=t('n:transporta/n:CNPJ', tr),
                   xNome=t('n:transporta/n:xNome', tr), vol=[])
@@ -332,7 +370,8 @@ def ler_nfe(caminho):
                   **end(emit.find('n:enderEmit', NS))),
         dest=dict(CNPJ=t('n:CNPJ', dest) or t('n:CPF', dest), xNome=t('n:xNome', dest), IE=t('n:IE', dest),
                   indIEDest=t('n:indIEDest', dest), email=t('n:email', dest), **end(dest.find('n:enderDest', NS))),
-        itens=itens, totais=totais, ibscbs_tot=ibscbs_tot, transp=transp, fat=fat, dups=dups, pags=pags, infCpl=infcpl,
+        tpRegimeIBSCBS=_texto(inf, 'tpRegimeIBSCBS'),
+        itens=itens, totais=totais, ibscbs_tot=ibscbs_tot, sn_tot=sn_tot, transp=transp, fat=fat, dups=dups, pags=pags, infCpl=infcpl,
         pedidos=pedidos_das_obs(infcpl),
         oc=(re.search(r'\bOC\s*:?\s*([\w\-/]+)', infcpl, re.I) or [None, None])[1],
         cotacao_frete=(re.search(r'COTA[CÇ][AÃ]O DE FRETE\s*:?\s*(\d+)', infcpl, re.I) or [None, None])[1],
@@ -506,6 +545,8 @@ def conferir_ibscbs(n, c):
     g = 'IBS/CBS'
     if not n['emissao'] or n['emissao'] < INICIO_IBSCBS:
         return
+    if n['emit']['CRT'] == '1' and not SIMPLES_REGIME_REGULAR:
+        return conferir_ibscbs_simples(n, c)
     itens, tot = n['itens'], n['ibscbs_tot']
     sem = [i['n'] for i in itens if not i['ibscbs']]
     if sem:
@@ -573,6 +614,73 @@ def conferir_ibscbs(n, c):
         vcbs = tot['vCBS'] if tot else sum(i['ibscbs']['vCBS'] or 0 for i in com)
         c.add(g, 'IBS/CBS', OK, f"CST {x['CST']} · IBS {brl(vibs)} ({pct(x['pIBSUF'])} UF) · CBS {brl(vcbs)} ({pct(x['pCBS'])})",
               detalhe='' if aliq else f"Alíquotas de {n['emissao'].year} não cadastradas na skill: conferidas só as contas.")
+
+
+def conferir_ibscbs_simples(n, c):
+    """Emitente do Simples (Fibra) que fica no Simples: IBS/CBS no DAS, grupo gTribSN da NT 2026.005.
+    Até 13/12/2026 o grupo do Simples não existe em produção; obrigação na NF-e a partir de 01/03/2027."""
+    g = 'IBS/CBS (Simples)'
+    em, itens = n['emissao'], n['itens']
+    obrig = em >= OBRIG_IBSCBS_SN
+    regra = ('A Fibra fica no Simples Nacional: IBS e CBS são pagos no DAS, sem regime regular. Na NF-e o Simples '
+             'usa o grupo próprio (gTribSN, NT 2026.005, em produção desde 14/12/2026), com a alíquota efetiva do DAS, '
+             'e não o IBS 0,1% / CBS 0,9% do regime normal. Obrigatório na NF-e a partir de 01/03/2027.')
+    normal = [i['n'] for i in itens if i['ibscbs'] and i['ibscbs'].get('gIBSCBS')]
+    com_sn = [i for i in itens if i['sn']]
+    if n['tpRegimeIBSCBS'] == '1':
+        c.add(g, 'Regime do IBS/CBS', ERRO if em >= INICIO_GRUPO_SN else ATENCAO, 'regime regular (tpRegimeIBSCBS = 1)',
+              detalhe=regra + ' A nota declara opção pelo regime regular: ajustar a configuração do Campus.')
+    if normal:
+        if em < INICIO_GRUPO_SN:
+            st, acao = INFO, 'O grupo do Simples ainda não está em produção: sem problema por enquanto, mas o Campus precisa ser ajustado até 14/12/2026.'
+        elif not obrig:
+            st, acao = ATENCAO, 'Ajustar a configuração do Campus para o grupo do Simples (obrigatório a partir de 01/03/2027).'
+        else:
+            st, acao = ERRO, 'Ajustar a configuração do Campus para o grupo do Simples.'
+        c.add(g, 'Grupo usado', st, f"regime normal (gIBSCBS) no item {', '.join(normal)}", detalhe=regra + ' ' + acao)
+    sem = [i['n'] for i in itens if not i['sn'] and not (i['ibscbs'] and i['ibscbs'].get('gIBSCBS'))]
+    if not com_sn:
+        if not normal:
+            c.add(g, 'IBS/CBS', ATENCAO if obrig else INFO, 'não destacados',
+                  detalhe=regra + ('' if obrig else ' Ainda não obrigatório nesta data.'))
+        return
+    problemas = 0
+    if sem and obrig:
+        c.add(g, 'Grupo do Simples nos itens', ATENCAO, 'ausente no item ' + ', '.join(sem), detalhe=regra)
+        problemas += 1
+    sem_ativ = [i['n'] for i in com_sn if not i['cAtivSN']]
+    if sem_ativ:
+        c.add(g, 'Atividade do Simples (cAtivSN)', ATENCAO, 'ausente no item ' + ', '.join(sem_ativ),
+              detalhe='A NT 2026.005 pede a atividade do Simples em cada item com o grupo gTribSN.')
+        problemas += 1
+    # contas: valor = valor do item × alíquota efetiva (base = produto + frete + seguro + outras − desconto)
+    for i in com_sn:
+        x = i['sn']
+        base = round(i['vProd'] + i['vFrete'] + i['vSeg'] + i['vOutro'] - i['vDesc'], 2)
+        for nome, pk, vk in (('IBS', 'pIBSSN', 'vIBSSN'), ('CBS', 'pCBSSN', 'vCBSSN')):
+            if x[pk] is not None and x[vk] is not None:
+                conta = round(base * x[pk] / 100, 2)
+                if not igual(conta, x[vk], 0.02):
+                    c.add(g, f"Item {i['n']}: valor {nome}", ATENCAO, brl(x[vk]),
+                          detalhe=f"{brl(base)} × {pct(x[pk])} = {brl(conta)}. Conferir a base usada pelo Campus com a contabilidade.")
+                    problemas += 1
+    st = n['sn_tot']
+    if st is None:
+        c.add(g, 'Total do Simples (gTribSN em IBSCBSTot)', ATENCAO, 'ausente',
+              detalhe='Item com gTribSN e nota sem o total do Simples é rejeitado pela SEFAZ (rejeição 1275).')
+        problemas += 1
+    else:
+        for nome, k in (('IBS', 'vIBSSN'), ('CBS', 'vCBSSN')):
+            soma = round(sum(i['sn'][k] or 0 for i in com_sn), 2)
+            if not igual(soma, st[k] or 0, 0.01):
+                c.add(g, f'Total {nome} do Simples', ERRO, brl(st[k]), detalhe=f'Soma dos itens: {brl(soma)}')
+                problemas += 1
+    if not problemas and not normal:
+        x = com_sn[0]['sn']
+        vibs = sum(i['sn']['vIBSSN'] or 0 for i in com_sn)
+        vcbs = sum(i['sn']['vCBSSN'] or 0 for i in com_sn)
+        c.add(g, 'IBS/CBS do Simples', OK, f"IBS {brl(vibs)} ({pct(x['pIBSSN'])}) · CBS {brl(vcbs)} ({pct(x['pCBSSN'])})",
+              detalhe='Alíquota efetiva do DAS: a skill confere as contas e os totais, não a alíquota.')
 
 
 def _empresa_emitente(n):
