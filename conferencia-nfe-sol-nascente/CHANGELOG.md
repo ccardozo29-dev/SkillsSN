@@ -1,5 +1,11 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.7.0 (04/12/2026)
+- Nomes de produto: OC, pedido e nota usam nomes diferentes, mas parecidos. Nota com nome genérico (sem ano) e pedido com ano ("MAEVE 14X80 CM 20GRM" × "MAEVE 2025 14X80") é OK; se a nota traz o ano, o pedido precisa ter o mesmo ano (divergência). Gramatura só num dos lados é OK; nos dois e diferente é divergência. Formato nos dois e diferente é divergência. O casamento dos itens passa a usar o formato.
+- Número de pedido com espaço digitado por engano nas observações ("PEDIDO 23541 23442 23551 2 3491") é lido como 23491 e aparece só como informação (caso real: NF 21088).
+- Campos "Nota Fiscal" e "Faturado em" vazios no pedido = ainda não digitados: informação até as 18h do próximo dia útil, relatório com `AGUARDANDO NF` e a nota é reconferida em todo agendamento; depois do prazo vira atenção. Reconferência com o mesmo resultado não manda e-mail nem publica relatório.
+- Pedido de saldo (pedido principal reduzido por falta de material; o saldo completa a OC e é entregue depois): explicado na skill e mostrado como informação, com o pedido principal.
+
 ## 1.6.1 (03/12/2026)
 - Transportadora: "BATISTENSE" é o nome fantasia da SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA. Pedido com BATISTENSE e nota com Souza & Clemes (ou o contrário) conferem como a mesma transportadora; "CIF NH" também aceita BATISTENSE na nota.
 

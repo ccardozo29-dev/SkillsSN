@@ -20,7 +20,9 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
 
 - O nome do XML é a chave de acesso de 44 dígitos + `-nfe.xml`. Arquivos de evento (cancelamento, carta de correção) também podem aparecer.
 - Os XMLs foram criados pelo app do Google Drive do servidor: o conector **só lê** esses arquivos (não move, não renomeia, não apaga). Não tente.
-- **Controle do que já foi conferido:** cada nota conferida ganha um relatório em `Conferencias/` com o nome `AAAA-MM-DD NF <nº> <EMPRESA> - <OK|ATENCAO|DIVERGENCIA>[ AGUARDANDO FATURAS] - <chave>.md`. Nota cuja chave já aparece no título de um relatório está conferida, **exceto** se o relatório diz `AGUARDANDO FATURAS` e o prazo das faturas já passou (ver rotina, passo 3). Para reconferir uma nota, o usuário apaga o relatório dela.
+- **Controle do que já foi conferido:** cada nota conferida ganha um relatório em `Conferencias/` com o nome `AAAA-MM-DD NF <nº> <EMPRESA> - <OK|ATENCAO|DIVERGENCIA>[ AGUARDANDO NF][ AGUARDANDO FATURAS] - <chave>.md`. Nota cuja chave já aparece no título de um relatório está conferida, **exceto** se o relatório diz `AGUARDANDO NF` (reconferida a cada agendamento) ou `AGUARDANDO FATURAS` com o prazo das faturas já passado (ver rotina, passo 3). Para reconferir uma nota, o usuário apaga o relatório dela.
+- **Nº da NF no pedido do TeamDesk:** os campos "Nota Fiscal" e "Faturado em" do pedido são digitados depois da emissão. Vazios significam "ainda não digitado": até as **18h (Brasília) do próximo dia útil** é só ℹ️ e o relatório leva `AGUARDANDO NF`; a nota volta em todo agendamento até o campo aparecer (ou o prazo passar, quando vira ⚠️).
+- **Pedido de saldo:** quando falta material, o pedido principal é alterado para menos itens e se cria um **pedido de saldo** (campo "Pedido Pai" = principal; a OC costuma vir marcada "(SALDO)") com o restante. O principal é entregue primeiro e o saldo depois, completando o que a OC pediu. Por isso a OC de um pedido de saldo é a mesma do principal e a quantidade da OC é maior que a de cada pedido: isso é normal. Nota de saldo aparece com ℹ️ "Pedido de saldo".
 - **Faturas (boletos) no TeamDesk:** entram no fim do dia da emissão (por volta das 18h) ou no próximo dia útil. Por isso a nota emitida hoje normalmente ainda não tem fatura: até as **18h (Brasília) do próximo dia útil** após a emissão, falta de fatura é só ℹ️ "aguardando faturas"; depois disso, a nota é reconferida e a falta vira ❌.
 
 ## Preparação
@@ -35,17 +37,18 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
    (`excludeContentSnippets: true`). A busca devolve poucas linhas por página: siga o `nextPageToken` até acabar.
 2. **Já conferidas:** `search_files` com `parentId = '1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq' and modifiedTime > '<hoje − 15 dias>T00:00:00Z'`, todas as páginas. Junte as chaves (44 dígitos) dos títulos.
 3. **Novas** = XMLs cuja chave (44 dígitos do título) não está entre as conferidas.
-   **A reconferir** = notas cujo único relatório tem `AGUARDANDO FATURAS` no título e cujo prazo já passou: 18h (Brasília) do próximo dia útil depois da data do título (`prazo_faturas(data)` no script; sábado e domingo não contam, feriados não são considerados). Entram no lote junto com as novas.
+   **A reconferir** = (a) notas cujo relatório mais novo tem `AGUARDANDO NF` no título: reconferidas **em todo agendamento**; (b) notas cujo relatório mais novo tem `AGUARDANDO FATURAS` e cujo prazo já passou: 18h (Brasília) do próximo dia útil depois da data do título (`prazo_faturas(data)` no script; sábado e domingo não contam, feriados não são considerados). Entram no lote junto com as novas.
+   **Reconferência sem novidade:** se o relatório gerado na reconferência tem exatamente o mesmo nome do relatório antigo (mesmo resultado e mesmas pendências), **não mande e-mail e não publique nada**: a nota continua aguardando e volta na próxima rodada. Se todas as notas do lote forem assim e não houver nota nova, a resposta é só "Nenhuma nota nova".
    Nenhuma nova e nenhuma a reconferir: encerre dizendo só "Nenhuma nota nova" (sem relatório, sem notificação).
    A busca do Drive pode demorar alguns minutos para mostrar um XML recém-copiado: se for dia útil em horário de faturamento e a busca vier vazia, repita uma vez com `orderBy: modifiedTime desc` antes de concluir que não há nota nova.
 4. Para cada nota do lote: `download_file_content` (o conector salva o arquivo e informa o caminho); copie para o diretório de trabalho com o nome original.
 5. Rode `python3 conferir_nfe.py <xmls...> --json resultado.json --relatorios rel/ --emails emails.json`.
-6. **Leia os resultados antes de publicar.** O script faz as contas; o julgamento é seu. Para cada ❌ e ⚠️, confirme se faz sentido. Se for falso alarme evidente (ex.: transportadora com nome abreviado diferente), ajuste o texto do relatório explicando, e anote a regra a melhorar na resposta final. Não esconda divergência real.
+6. **Leia os resultados antes de publicar.** O script faz as contas; o julgamento é seu. Para cada ❌ e ⚠️, confirme se faz sentido. Se for falso alarme evidente (ex.: transportadora com nome abreviado diferente, número de pedido digitado com espaço ou com outro erro de digitação óbvio que o script não leu), confira no TeamDesk, ajuste o relatório e o e-mail explicando, e anote a regra a melhorar na resposta final. Erro de digitação evidente nas observações não é problema da nota: você é uma IA e deve entender a intenção (ex.: "23551 2 3491" = pedidos 23551 e 23491). Não esconda divergência real.
 7. **E-mail, uma mensagem por nota:** para cada item de `emails.json`, `send_message` (Gmail) com
    `to: ["claudio@solnascentepapeis.com.br"]`, `subject` = campo `assunto`, `htmlBody` = campo `html`, `body` = campo `texto`.
-   Assunto no padrão `NF: <nº> / PEDIDO: <nº do pedido> / VERIFICAÇÃO OK` (sem ❌ nem ⚠️) ou `NF: <nº> / PEDIDO: <nº do pedido> / CHECAR OBSERVAÇÕES` (qualquer ❌ ou ⚠️, e notas canceladas). Pedido = número curto das observações da nota (ex. `23367`); **nota com vários pedidos: `PEDIDOS: 23439, 23406`** (todos, separados por vírgula); sem pedido: `PEDIDO: NÃO IDENTIFICADO`. Nota ainda sem faturas no prazo: o assunto termina em `/ AGUARDANDO FATURAS`. Se você ajustou um relatório no passo 6, ajuste também o e-mail dele.
+   Assunto no padrão `NF: <nº> / PEDIDO: <nº do pedido> / VERIFICAÇÃO OK` (sem ❌ nem ⚠️) ou `NF: <nº> / PEDIDO: <nº do pedido> / CHECAR OBSERVAÇÕES` (qualquer ❌ ou ⚠️, e notas canceladas). Pedido = número curto das observações da nota (ex. `23367`); **nota com vários pedidos: `PEDIDOS: 23439, 23406`** (todos, separados por vírgula); sem pedido: `PEDIDO: NÃO IDENTIFICADO`. Nota ainda sem faturas no prazo: o assunto termina em `/ AGUARDANDO FATURAS`; nº da NF ainda não digitado no pedido: `/ AGUARDANDO NF NO PEDIDO`. Se você ajustou um relatório no passo 6, ajuste também o e-mail dele.
 8. **Publique** o relatório da nota em `Conferencias/` **depois** que o e-mail dela foi enviado: `create_file` com `parentId 1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq`, `title` = nome do arquivo gerado (campo `relatorio` do `emails.json`), conteúdo = o arquivo, `contentMimeType: text/markdown`, `disableConversionToGoogleType: true`. O relatório marca a nota como feita: se o e-mail falhar, não publique (a nota volta na próxima hora).
-   Nota reconferida (passo 3): depois de publicar o relatório novo, mande o antigo (`AGUARDANDO FATURAS`) para a lixeira com `trash_file` (foi criado por este conector, então pode). Se a lixeira falhar, deixe: o relatório novo, sem `AGUARDANDO`, já marca a nota como feita.
+   Nota reconferida (passo 3) com resultado novo: depois de publicar o relatório novo, mande o antigo (`AGUARDANDO ...`) para a lixeira com `trash_file` (foi criado por este conector, então pode). Se a lixeira falhar, deixe: vale o relatório mais novo da chave.
 9. **Resposta final** (é o que o usuário recebe da tarefa): uma linha por nota com ✅/⚠️/❌, NF, cliente, pedido(s) e o problema em poucas palavras (nota aguardando faturas: diga até quando); depois o detalhe só das divergências e atenções. Sem JSON e sem as linhas ✅.
 
 Falha de acesso (TeamDesk fora, token inválido, Drive indisponível): não publique relatório das notas afetadas (assim elas voltam na próxima hora) e diga na resposta o que falhou.
@@ -65,7 +68,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - Duplicatas somam o total; nenhum vencimento antes da emissão; fatura (cobr) = total.
 - Pagamentos somam o total; forma de pagamento improvável numa venda da empresa (vales 10–13, crédito loja, fidelidade) é ❌ (caso real: NF 7096 com 13 "vale combustível").
 - Peso líquido ≤ bruto; peso e volumes informados; transportadora informada quando há frete.
-- Número do pedido nas informações complementares ("PEDIDO 23367 B/D"), **inclusive vários pedidos** ("PEDIDO 23535 23558 23499", "PEDIDOS 23001, 23002 e 23003", "PEDIDO 23111/23112"). Sem pedido: ❌ (não dá para ligar ao TeamDesk). Também lê OC e cotação de frete, quando houver.
+- Número do pedido nas informações complementares ("PEDIDO 23367 B/D"), **inclusive vários pedidos** ("PEDIDO 23535 23558 23499", "PEDIDOS 23001, 23002 e 23003", "PEDIDO 23111/23112"). **Espaço digitado por engano** no meio do número ("PEDIDO 23541 23442 23551 2 3491") não é problema: os pedaços são juntados (23491) e aparecem só como ℹ️ (caso real: NF 21088). Sem pedido: ❌ (não dá para ligar ao TeamDesk). Também lê OC e cotação de frete, quando houver.
 - Duas notas do mesmo lote citando o mesmo pedido: ❌ "possível nota em duplicidade" nas duas (caso real: NF 21080 e 21081, pedido 23554).
 - Arquivo de cancelamento: ⚠️ para conferir se o pedido foi ajustado.
 
@@ -83,10 +86,11 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 **Pedido no TeamDesk** (chave `I<AAAAMM>-<nº>`, achada pelo fim do número)
 - **Nota com vários pedidos:** busca todos e confere a nota contra a **soma** deles (`juntar_pedidos`): itens de todos os pedidos, totais, frete, valor pago, peso sugerido e faturas somados. Situação, "Nota Fiscal" e "Faturado em" são conferidos em cada pedido. Faturar por, tipo de frete, transportadora, condição, pagamento ou cobrar frete diferentes entre os pedidos: ⚠️ (conferido pelo primeiro). Volumes somados que não batem com a nota: só ℹ️ (os volumes costumam ser consolidados). Pedido não encontrado: ❌ e a comparação de itens/totais não é feita.
 - Existe, é único e está NORMAL.
-- Campo "Nota Fiscal" = nº da NF (vazio: ⚠️); "Faturado em" = data de emissão; OC e cotação de frete batem.
+- Campo "Nota Fiscal" = nº da NF; "Faturado em" = data de emissão. Vazios = ainda não digitados: ℹ️ e `AGUARDANDO NF` até as 18h do próximo dia útil (a nota é reconferida em todo agendamento), ⚠️ depois disso. Número de outra nota: ❌. OC e cotação de frete batem.
+- Pedido de saldo ("Pedido Pai" preenchido ou OC com "SALDO"): ℹ️ com o pedido principal.
 - Emitente: Fibra / Sol Nascente Matriz (Itajaí) / Filial (NH) conforme "Faturar por".
 - Cliente: CNPJ (mesma raiz com final diferente = filial errada, ❌), IE (número de dígitos diferente = cadastro do TeamDesk digitado errado, ⚠️), razão social, CEP e cidade.
-- Itens: casados por nome/formato (nomes iguais não são exigidos); quantidade, unidade (UND = UNIDADE, MIL = MILHEIRO, **RES = RESMA**), preço unitário (até R$ 0,01). **1 RESMA = 400 unidades (folhas)** e 1 MILHEIRO = 1000: nota em UN e pedido em RESMA (ou o contrário) é convertida e comparada (ℹ️ mostrando a conversão), sem alerta de unidade, subtotal e NCM. Item a mais ou a menos: ❌ (faturamento parcial: conferir saldo).
+- Itens: casados por nome/formato (nomes iguais não são exigidos: OC, pedido e nota usam nomes diferentes, mas parecidos). **Descrição** (`comparar_nomes`): **ano** — nota com nome genérico (sem ano) e pedido com ano ("MAEVE 14X80 CM 20GRM" × "MAEVE 2025 14X80") é OK; se a nota traz o ano, o pedido precisa ter o mesmo ano, senão ❌. **Gramatura** só num dos lados é OK; nos dois e diferente: ❌. **Formato** (14X80; ordem não importa) nos dois e diferente: ❌. Fora isso, nomes pouco parecidos (sem ano, gramatura, formato e unidades): ⚠️. quantidade, unidade (UND = UNIDADE, MIL = MILHEIRO, **RES = RESMA**), preço unitário (até R$ 0,01). **1 RESMA = 400 unidades (folhas)** e 1 MILHEIRO = 1000: nota em UN e pedido em RESMA (ou o contrário) é convertida e comparada (ℹ️ mostrando a conversão), sem alerta de unidade, subtotal e NCM. Item a mais ou a menos: ❌ (faturamento parcial: conferir saldo).
 - Totais: produtos, frete (Cobrar Frete SIM = valor do "R$ Frete"; NÃO = zero na nota), total da nota = Total Pedido.
 - **Frete CIF/FOB** (sempre conferido): "Tipo de Frete" do pedido (ou o padrão do cliente) × modalidade da nota. CIF = modFrete 0, FOB = 1; transporte próprio (3/4) é ⚠️; pedido sem tipo é ⚠️; trocado é ❌. Frete cobrado na nota em pedido FOB: ⚠️.
 - **Transportadora** (sempre conferida): "Transportadora" do pedido (ou a padrão do cliente) × transportadora da nota, por nome (aceita abreviação: "BRASPRESS" = "BRASPRESS TRANSP URGENTES LTDA"). Diferente: ❌. Pedido com transportadora e nota sem: ❌.
@@ -268,13 +272,36 @@ def _texto(base, nome):
     return e.text.strip() if e is not None and e.text else None
 
 
-def pedidos_das_obs(texto):
-    """Todos os pedidos citados: 'PEDIDO 23535 23558 23499 C/C' → ['23535', '23558', '23499']."""
+def pedidos_das_obs(texto, juntados=None):
+    """Todos os pedidos citados: 'PEDIDO 23535 23558 23499 C/C' → ['23535', '23558', '23499'].
+
+    Espaço digitado por engano no meio do número não é problema: 'PEDIDO 23541 23442 23551 2 3491' → o '2 3491'
+    é lido como 23491 (pedaços menores que o tamanho dos outros números são juntados). Cada junção vai para
+    a lista `juntados` como ('2 3491', '23491'), para aparecer como informação no relatório."""
     out = []
-    for m in re.finditer(r'PEDIDOS?\s*N?[ºO°.]?\s*:?\s*((?:\d{4,6}\b(?:\s*(?:,|;|/|&|-|\bE\b)?\s*)?)+)', texto or '', re.I):
-        for x in re.findall(r'\d{4,6}', m[1]):
-            if x not in out:
-                out.append(x)
+    for m in re.finditer(r'PEDIDOS?\s*N?[ºO°.]?\s*:?\s*((?:\d{1,6}\b(?:\s*(?:,|;|/|&|-|\bE\b)?\s*)?)+)', texto or '', re.I):
+        grupos = re.findall(r'\d+', m[1])
+        cheios = [len(x) for x in grupos if len(x) >= 4]
+        if not cheios:
+            continue
+        tam = max(set(cheios), key=cheios.count)       # tamanho normal do número de pedido (hoje 5 dígitos)
+        buf, pedacos = '', []
+        for x in grupos:
+            if len(x) >= tam:
+                buf, pedacos = '', []                   # pedaço solto antes de um número inteiro: ignora
+                if len(x) <= 6 and x not in out:
+                    out.append(x)
+                continue
+            buf += x
+            pedacos.append(x)
+            if len(buf) >= tam:
+                if len(buf) == tam and len(pedacos) > 1 and buf not in out:
+                    out.append(buf)
+                    if juntados is not None:
+                        juntados.append((' '.join(pedacos), buf))
+                elif len(buf) == tam and buf not in out:
+                    out.append(buf)
+                buf, pedacos = '', []
     return out
 
 
@@ -364,6 +391,7 @@ def ler_nfe(caminho):
         pags.append(dict(tPag=t('n:tPag', p), vPag=num(t('n:vPag', p))))
     infcpl = t('n:infAdic/n:infCpl') or ''
     prot = raiz.find('.//n:protNFe/n:infProt', NS)
+    juntados = []
     return dict(
         tipo='nfe', arquivo=caminho, chave=(inf.get('Id') or '')[3:],
         nNF=t('n:ide/n:nNF'), serie=t('n:ide/n:serie'), natOp=t('n:ide/n:natOp'),
@@ -375,7 +403,7 @@ def ler_nfe(caminho):
                   indIEDest=t('n:indIEDest', dest), email=t('n:email', dest), **end(dest.find('n:enderDest', NS))),
         tpRegimeIBSCBS=_texto(inf, 'tpRegimeIBSCBS'),
         itens=itens, totais=totais, ibscbs_tot=ibscbs_tot, sn_tot=sn_tot, transp=transp, fat=fat, dups=dups, pags=pags, infCpl=infcpl,
-        pedidos=pedidos_das_obs(infcpl),
+        pedidos=pedidos_das_obs(infcpl, juntados), pedidos_juntados=juntados,
         oc=(re.search(r'\bOC\s*:?\s*([\w\-/]+)', infcpl, re.I) or [None, None])[1],
         cotacao_frete=(re.search(r'COTA[CÇ][AÃ]O DE FRETE\s*:?\s*(\d+)', infcpl, re.I) or [None, None])[1],
         cStat=t('n:cStat', prot) if prot is not None else None,
@@ -702,15 +730,74 @@ def _empresa_pedido(texto):
     return None
 
 
+# ----------------------------------------------------------------- nomes de produto
+# Os nomes do produto na OC, no pedido e na nota são diferentes, mas parecidos. Regras do usuário (04/12/2026):
+# - Ano: nota com o nome genérico (sem ano) e pedido com ano ("MAEVE" × "MAEVE 2025") está certo. Se a nota
+#   traz o ano, o pedido precisa trazer o mesmo ano.
+# - Gramatura: pode aparecer só num dos lados ("20GRM"); só é problema se aparece nos dois e é diferente.
+# - Formato (ex. 14X80): quando aparece nos dois lados, precisa ser o mesmo.
+RE_ANO = re.compile(r'\b(20[1-4]\d)\b')
+RE_GRAM = re.compile(r'\b(\d{1,3}(?:[.,]\d+)?)\s*(?:G|GR|GRS|GRM|GRAMAS?|GM|G/M2|G/M²|GSM)\b', re.I)
+RE_FORMATO = re.compile(r'(\d+(?:[.,]\d+)?)\s*X\s*(\d+(?:[.,]\d+)?)', re.I)
+PALAVRAS_NEUTRAS = {'CM', 'MM', 'M', 'G', 'GR', 'GRM', 'GRS', 'GM', 'GRAMAS', 'GRAMA', 'GSM', 'M2', 'DE', 'DA', 'DO', 'COM', 'X'}
+
+
+def _anos(s):
+    return set(RE_ANO.findall(str(s or '')))
+
+
+def _gramaturas(s):
+    return {float(g.replace(',', '.')) for g in RE_GRAM.findall(str(s or '').upper())}
+
+
+def _formatos(s):
+    return {tuple(sorted(float(x.replace(',', '.')) for x in f)) for f in RE_FORMATO.findall(str(s or ''))}
+
+
+def _nucleo(s):
+    """Nome sem ano, gramatura, formato e unidades: o que sobra para comparar."""
+    t = str(s or '').upper()
+    t = RE_FORMATO.sub(' ', RE_GRAM.sub(' ', RE_ANO.sub(' ', t)))
+    return ' '.join(w for w in norm(t).split() if w not in PALAVRAS_NEUTRAS and not w.isdigit())
+
+
+def comparar_nomes(nome_nf, nome_td):
+    """(status, detalhe) da descrição da nota × nome do item do pedido (nome + formato)."""
+    anos_nf, anos_td = _anos(nome_nf), _anos(nome_td)
+    if anos_nf and anos_nf != anos_td:
+        return ERRO, (f"Ano do produto na nota ({', '.join(sorted(anos_nf))}) "
+                      + (f"diferente do pedido ({', '.join(sorted(anos_td))})." if anos_td else 'e não no pedido.'))
+    g_nf, g_td = _gramaturas(nome_nf), _gramaturas(nome_td)
+    if g_nf and g_td and not (g_nf & g_td):
+        return ERRO, f"Gramatura diferente: nota {', '.join(f'{g:g}' for g in sorted(g_nf))} g × pedido {', '.join(f'{g:g}' for g in sorted(g_td))} g."
+    f_nf, f_td = _formatos(nome_nf), _formatos(nome_td)
+    if f_nf and f_td and not (f_nf & f_td):
+        fmt = lambda fs: ', '.join('X'.join(f'{x:g}' for x in f) for f in sorted(fs))
+        return ERRO, f'Formato diferente: nota {fmt(f_nf)} × pedido {fmt(f_td)}.'
+    if parecido(_nucleo(nome_nf), _nucleo(nome_td)) < 0.3:
+        return ATENCAO, 'Descrições pouco parecidas: confirmar que é o mesmo produto.'
+    return OK, ''
+
+
+def _nome_item(t):
+    return f"{t.get('Nome') or ''} {t.get('Formato') or ''}".strip()
+
+
 def _casar_itens(itens_nf, itens_td):
-    """Pares (item NF, item pedido) por semelhança de nome; sobras de cada lado."""
+    """Pares (item NF, item pedido) por semelhança de nome e formato; sobras de cada lado."""
     if len(itens_nf) == 1 and len(itens_td) == 1:
         return [(itens_nf[0], itens_td[0])], [], []
     livres, pares = list(itens_td), []
+
+    def nota(i, t):
+        f_nf, f_td = _formatos(i['xProd']), _formatos(_nome_item(t))
+        mesmo_fmt = 1.0 if f_nf and f_td and f_nf & f_td else (-1.0 if f_nf and f_td else 0)
+        return (parecido(_nucleo(i['xProd']), _nucleo(_nome_item(t))) + mesmo_fmt
+                + (0.5 if igual(i['qCom'], num(t.get('Qtd')), 0.0001) else 0))
+
     for i in itens_nf:
-        melhor = max(livres, key=lambda t: parecido(i['xProd'], f"{t.get('Nome')} {t.get('Formato')}")
-                     + (0.5 if igual(i['qCom'], num(t.get('Qtd')), 0.0001) else 0), default=None)
-        if melhor is not None and parecido(i['xProd'], f"{melhor.get('Nome')} {melhor.get('Formato')}") >= 0.3:
+        melhor = max(livres, key=lambda t: nota(i, t), default=None)
+        if melhor is not None and (parecido(i['xProd'], _nome_item(melhor)) >= 0.3 or nota(i, melhor) >= 1.0):
             pares.append((i, melhor))
             livres.remove(melhor)
     usados = {id(p[0]) for p in pares}
@@ -741,21 +828,40 @@ def conferir_pedido(n, dp, c):
     # ---- identificação do(s) pedido(s): cada pedido da nota é conferido aqui
     g = 'Pedido'
     varios = len(dp.get('pedidos') or []) > 1
+    # "Nota Fiscal" / "Faturado em" vazios: ainda não digitados no TeamDesk. Até o mesmo prazo das faturas
+    # (18h do próximo dia útil) é só "aguardando NF" e a rotina reconfere a nota a cada agendamento.
+    prazo_nf = prazo_faturas(n['emissao']) if n['emissao'] else None
+    no_prazo = prazo_nf is not None and agora_brasilia() < prazo_nf
+    dp['aguardando_nf'] = None
     for d in dp.get('pedidos') or [dp]:
         pp = d['pedido']
         suf = f" ({d['chave']})" if varios else ''
         sit = pp.get('Situação')
         c.add(g, f'Situação{suf}', OK if sit == 'NORMAL' else ERRO, teamdesk=sit or '—',
               detalhe='' if sit == 'NORMAL' else 'Nota emitida para pedido que não está NORMAL.')
+        pai = pp.get('Pedido Pai')
+        if pai or 'SALDO' in norm(pp.get('OC')):
+            c.add(g, f'Pedido de saldo{suf}', INFO, '', f'pedido principal {pai}' if pai else 'OC marcada como SALDO',
+                  'Saldo: o pedido principal foi reduzido (faltou material) e este completa o restante da OC; '
+                  'é entregue depois do principal.')
         nfp = pp.get('Nota Fiscal')
         if nfp in (None, ''):
-            c.add(g, f'Nº da NF no pedido{suf}', ATENCAO, n['nNF'], 'vazio', 'Campo "Nota Fiscal" do pedido não preenchido.')
+            if no_prazo:
+                dp['aguardando_nf'] = prazo_nf
+                c.add(g, f'Nº da NF no pedido{suf}', INFO, n['nNF'], 'ainda não digitado',
+                      f'Reconferido no próximo agendamento (vira atenção depois de {prazo_nf:%d/%m/%Y %H:%M}).')
+            else:
+                c.add(g, f'Nº da NF no pedido{suf}', ATENCAO, n['nNF'], 'vazio', 'Campo "Nota Fiscal" do pedido não preenchido.')
         else:
             c.add(g, f'Nº da NF no pedido{suf}', OK if dig(nfp) == dig(n['nNF']) else ERRO, n['nNF'],
                   str(int(num(nfp) or 0)), '' if dig(nfp) == dig(n['nNF']) else 'O pedido aponta para outra nota.')
         fe = dt(pp.get('Faturado em'))
         if not fe:
-            c.add(g, f'Faturado em{suf}', ATENCAO, dbr(n['emissao']), 'vazio')
+            if no_prazo:
+                dp['aguardando_nf'] = prazo_nf
+                c.add(g, f'Faturado em{suf}', INFO, dbr(n['emissao']), 'ainda não digitado')
+            else:
+                c.add(g, f'Faturado em{suf}', ATENCAO, dbr(n['emissao']), 'vazio')
         elif fe != n['emissao']:
             c.add(g, f'Faturado em{suf}', ATENCAO, dbr(n['emissao']), dbr(fe), 'Data de faturamento diferente da emissão.')
     if varios:
@@ -847,9 +953,9 @@ def conferir_pedido(n, dp, c):
         ncm_td = dig(t.get('NCM'))
         if ncm_td and ncm_td != dig(i['NCM']):
             c.add(g, f'{rot}: NCM', ERRO, i['NCM'], t.get('NCM'))
-        if parecido(i['xProd'], t.get('Nome')) < 0.5:
-            c.add(g, f'{rot}: descrição', ATENCAO, i['xProd'], f"{t.get('Nome')} {t.get('Formato') or ''}".strip(),
-                  'Descrições pouco parecidas: confirmar que é o mesmo produto.')
+        st_nome, det_nome = comparar_nomes(i['xProd'], _nome_item(t))
+        if st_nome != OK:
+            c.add(g, f'{rot}: descrição', st_nome, i['xProd'], _nome_item(t), det_nome)
     for i in sobra_nf:
         c.add(g, f"{i['xProd']}", ERRO, f"{i['qCom']:g} {i['uCom']} × {brl(i['vUnCom'])}", 'não está no pedido')
     for t in sobra_td:
@@ -1052,6 +1158,9 @@ def conferir(caminho):
     conferir_nota_isolada(n, c)
     conferir_ibscbs(n, c)
     dp = None
+    for orig, lido in n.get('pedidos_juntados') or []:
+        c.add('Pedido', 'Nº de pedido com espaço nas observações', INFO, f'"{orig}"', f'lido como {lido}',
+              'Espaço digitado por engano: não é problema.')
     if n['pedidos']:
         # nota com vários pedidos: confere a nota contra a soma de todos eles
         dps, falhou = [], False
@@ -1077,7 +1186,7 @@ def conferir(caminho):
     veredito = ERRO if erros else ATENCAO if atenc else OK
     aguard = dp.get('aguardando_faturas') if dp else None
     return dict(nota=n, pedido=dp, verificacoes=c.linhas, veredito=veredito, erros=erros, atencoes=atenc,
-                aguardando_faturas=aguard)
+                aguardando_faturas=aguard, aguardando_nf=dp.get('aguardando_nf') if dp else None)
 
 
 # ----------------------------------------------------------------- relatório
@@ -1095,8 +1204,9 @@ def resumo_linha(r):
     if r['nota']['tipo'] != 'nfe':
         return r['resumo']
     if r['veredito'] == OK:
-        return 'Sem divergências.' + (' Faturas ainda não lançadas (reconferir depois do prazo).'
-                                      if r.get('aguardando_faturas') else '')
+        return ('Sem divergências.'
+                + (' Nº da NF ainda não digitado no pedido (reconferir no próximo agendamento).' if r.get('aguardando_nf') else '')
+                + (' Faturas ainda não lançadas (reconferir depois do prazo).' if r.get('aguardando_faturas') else ''))
     partes = []
     if r['erros']:
         partes.append(f"{r['erros']} divergência(s)")
@@ -1128,8 +1238,10 @@ def nome_relatorio(r):
     st = {OK: 'OK', ATENCAO: 'ATENCAO', ERRO: 'DIVERGENCIA', INFO: 'INFO'}[r['veredito']]
     if n.get('tipo') == 'nfe':
         emp = _empresa_emitente(n) or 'EMITENTE'
-        # "AGUARDANDO FATURAS": a rotina reconfere a nota depois de prazo_faturas(emissão)
-        ag = ' AGUARDANDO FATURAS' if r.get('aguardando_faturas') else ''
+        # "AGUARDANDO NF": nº da NF ainda não digitado no pedido; a rotina reconfere a cada agendamento.
+        # "AGUARDANDO FATURAS": a rotina reconfere a nota depois de prazo_faturas(emissão).
+        ag = ''.join(f' AGUARDANDO {x}' for x, v in (('NF', r.get('aguardando_nf')),
+                                                      ('FATURAS', r.get('aguardando_faturas'))) if v)
         return f"{n['emissao']:%Y-%m-%d} NF {n['nNF']} {emp} - {st}{ag} - {n['chave']}.md"
     chave = n.get('chave') or re.sub(r'\W', '', str(n.get('arquivo')))[-44:]
     return f"{date.today():%Y-%m-%d} {n.get('tipo', 'arquivo').upper()} - {st} - {chave}.md"
@@ -1157,6 +1269,8 @@ def assunto_email(r):
     ok = r['veredito'] in (OK, INFO)
     rot = 'PEDIDOS' if ',' in numero_pedido(r) else 'PEDIDO'
     fim = 'VERIFICAÇÃO OK' if ok else 'CHECAR OBSERVAÇÕES'
+    if r.get('aguardando_nf'):
+        fim += ' / AGUARDANDO NF NO PEDIDO'
     if r.get('aguardando_faturas'):
         fim += ' / AGUARDANDO FATURAS'
     return f"NF: {numero_nf(r)} / {rot}: {numero_pedido(r)} / {fim}"
@@ -1277,6 +1391,7 @@ if __name__ == '__main__':
     if arq_emails:
         json.dump([dict(nf=numero_nf(r), pedido=numero_pedido(r), arquivo=r['nota'].get('arquivo'), relatorio=r.get('arquivo_relatorio'),
                         aguardando_faturas=(f"{r['aguardando_faturas']:%d/%m/%Y %H:%M}" if r.get('aguardando_faturas') else None),
+                        aguardando_nf=(f"{r['aguardando_nf']:%d/%m/%Y %H:%M}" if r.get('aguardando_nf') else None),
                         assunto=assunto_email(r), html=relatorio_html(r), texto=relatorio_texto(r))
                    for r in resultados if r['nota'].get('tipo') != 'erro'],
                   open(arq_emails, 'w'), ensure_ascii=False, indent=1)
