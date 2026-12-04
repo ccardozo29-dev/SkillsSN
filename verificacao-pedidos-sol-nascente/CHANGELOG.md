@@ -1,5 +1,10 @@
 # Changelog: verificacao-pedidos-sol-nascente
 
+## v1.5.0 – 04/12/2026
+- Verificação 3 (pedido de saldo): quando o pedido tem `Saldo` = Sim (ou `Pedido Pai`), sobe pela cadeia de pais até o pedido original (saldo do saldo incluído) e junta todos os saldos do original. Confere cadeia (Saldo sem Pedido Pai é ❌), cliente/CNPJ iguais aos do pai, unidade e preço de cada item iguais aos do pai (ou do ancestral que tenha o item) e iguais em toda a família, e `Previsão OC` igual à do pai (⚠️ se diferente).
+- Verificação 1 dos saldos com a soma da família (original + saldos, sem cancelados) contra a OC: faltar ou sobrar quantidade é ❌. Saldo sem OC própria usa a OC do pai.
+- `verifica_pedido.py`: novas funções `familia`, `consolidado`, `verifica_saldo` e `tabela_familia`; `coletar` monta `d['familia']` e `resumo` mostra a tabela da família.
+
 ## v1.4.0 – 03/12/2026
 - Reajuste de preço: o pedido pode ficar acima da OC em até 10% (reajuste informado ao cliente, que manda a OC com o preço antigo): ✅ com o percentual informado, fora das Observações. Mais de 10% acima, ou qualquer valor abaixo da OC: ❌. Diferença de total explicada só por arredondamento de quantidade e/ou reajuste de até 10%: ℹ️.
 

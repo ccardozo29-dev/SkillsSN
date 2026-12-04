@@ -1,6 +1,6 @@
 ---
 name: verificacao-pedidos-sol-nascente
-description: Use para conferir pedidos do TeamDesk da Sol Nascente Papéis em busca de inconsistências. Verificação 1 (OC) compara a ordem de compra anexada com o pedido (prazo × Previsão OC, itens, preços, unidades, CNPJ, endereços, pagamento, frete); Verificação 2 confere a consistência interna do pedido. Rotina de hora em hora com e-mail por pedido novo. A conferência de arte fica na skill arte-flexo-sol-nascente.
+description: Use para conferir pedidos do TeamDesk da Sol Nascente Papéis em busca de inconsistências. Verificação 1 (OC) compara a ordem de compra anexada com o pedido (prazo × Previsão OC, itens, preços, unidades, CNPJ, endereços, pagamento, frete); Verificação 2 confere a consistência interna do pedido; Verificação 3 confere pedidos de saldo contra o pedido pai (e avós) e a OC original. Rotina de hora em hora com e-mail por pedido novo. A conferência de arte fica na skill arte-flexo-sol-nascente.
 ---
 
 # Verificação de pedidos: Sol Nascente Papéis
@@ -15,8 +15,9 @@ Verificações disponíveis:
 |---|---|---|
 | 1 | OC | Ordem de compra do cliente (campo `Anexar OC`) × pedido |
 | 2 | Consistência | Campos do próprio pedido entre si e com o cadastro do cliente (vale com ou sem OC) |
+| 3 | Saldo | Pedido de saldo (`Saldo` = Sim) × pedido pai (e avós) × OC original: quantidades, unidades e preços |
 
-Quando o usuário pedir "verificar o pedido X" sem dizer qual verificação, rode todas as disponíveis.
+Quando o usuário pedir "verificar o pedido X" sem dizer qual verificação, rode todas as disponíveis. A verificação 3 vale só para pedido de saldo (ou com `Pedido Pai` preenchido).
 
 ## Preparação
 
@@ -96,6 +97,26 @@ for st, item, valor, ref, det in vp.consistencia(d):   # d = vp.coletar(...)
 ```
 `consistencia` confere, para todo pedido (com ou sem OC): CNPJ do pedido × cadastro do cliente (outro estabelecimento é ❌), IE, "Faturar por" preenchido, itens com quantidade e preço (pedido interno ou AMOSTRA aceita preço zero), quantidade × preço = subtotal, soma dos itens = Total Itens, Total Pedido = itens + frete cobrado + taxas, quantidade em múltiplo de 0,5 para MIL/RESMA e inteira para KG (fora da regra é ❌), tipo de frete CIF/FOB preenchido, transportadora, frete a cobrar com valor, FOB com cobrança de frete, forma e condição de pagamento, antecipado sem valor pago (ℹ️), OC anexada sem `Previsão OC` (❌) e OC não anexada (ℹ️). Status: OK / ATENÇÃO / ERRO / INFO.
 
+## Verificação 3: Pedido de saldo
+
+**Como nasce um saldo:** quando falta material para entregar tudo o que a OC pede, o comercial **reduz o pedido principal** (menos quantidade ou menos itens) e cria um **pedido de saldo** com o restante: campo `Saldo` = Sim e `Pedido Pai` = chave do pedido de onde ele saiu. O principal é entregue primeiro e o saldo depois, para completar a OC. Um saldo pode gerar outro saldo (saldo do saldo), então a cadeia pode ter vários níveis: `saldo → pai → avô → ... → pedido original`.
+
+```python
+d = vp.coletar('23551')                  # já monta d['familia'] quando o pedido é saldo
+for st, item, valor, ref, det in vp.verifica_saldo(d):
+    ...
+print(vp.tabela_familia(d))              # itens somados do original + todos os saldos, por pedido
+```
+`coletar` sobe pelo `Pedido Pai` até o pedido original (`d['familia']['cadeia']`) e junta todos os saldos do original, inclusive irmãos e saldos de saldo (`d['familia']['membros']`; CANCELADOS ficam fora da soma). Se o saldo não tiver OC própria, usa a OC do pai mais próximo que tiver (`d['oc']['origem']`).
+
+O que conferir:
+1. **Cadeia:** `Saldo` = Sim sem `Pedido Pai` é ❌ (não dá para saber de onde saiu). `Pedido Pai` que não existe ou ciclo na cadeia: ❌. `Pedido Pai` preenchido com `Saldo` desmarcado: ⚠️. Mostre a cadeia completa no relatório (ℹ️).
+2. **Mesmo cliente e CNPJ** do pai e dos avós: diferente é ❌.
+3. **Unidade e preço iguais aos do pai:** cada item do saldo se compara com o mesmo item (produto + formato) no pai ou, se o pai não o tiver mais, no ancestral mais próximo que tenha. Unidade diferente: ❌. Preço diferente (mais de R$ 0,01): ❌, com a diferença e o percentual. Item que saiu inteiro do pai (só existe no saldo): ℹ️, e a quantidade e o preço dele se conferem pela OC. O mesmo item com unidades ou preços diferentes em qualquer pedido da família: ❌.
+4. **Família × OC (verificação 1 consolidada):** com a OC (do saldo ou do pai), compare **a soma da família** (`tabela_familia`: original + todos os saldos) com a OC, item a item, com as mesmas regras da verificação 1 (casamento pelo conteúdo, arredondamento para múltiplos de 0,5 MIL/resma e KG inteiro, reajuste de até 10%, unidade). A soma deve fechar com a OC: faltar quantidade é ❌ ("faltam X para completar a OC"); sobrar é ❌ ("saldo entrega X a mais do que a OC"). O preço de cada item do saldo também se compara com o da OC (mesmas regras de reajuste). O total da OC se compara com a soma dos `Total Itens` da família, não com o total só do saldo.
+5. **Prazo:** `Previsão OC` do saldo diferente da do pai: ⚠️ (o prazo da OC é o mesmo; confirmar se foi renegociado). A verificação 1 do prazo continua contra a data da OC.
+6. No relatório e no e-mail, o título traz "saldo de <pai> (original <raiz>)" e a tabela da família entra na conferência completa.
+
 ## Rotina automática (tarefa agendada de hora em hora)
 
 Confere cada pedido novo uma vez e manda um e-mail por pedido. **Só lê o TeamDesk.**
@@ -105,7 +126,7 @@ Confere cada pedido novo uma vez e manda um e-mail por pedido. **Só lê o TeamD
    - Pedido sem relatório: conferir.
    - Pedido com relatório `SEM OC` que agora tem OC anexada: conferir de novo (só a verificação 1 é nova, mas mande o relatório completo).
    - Os demais: pular.
-3. **Conferir** cada pedido: `d = vp.coletar(<nº>)`, Verificação 2 (`vp.consistencia(d)`) e, se houver OC, a Verificação 1 lendo a OC inteira (texto ou imagens) com as regras acima.
+3. **Conferir** cada pedido: `d = vp.coletar(<nº>)`, Verificação 2 (`vp.consistencia(d)`) e, se houver OC, a Verificação 1 lendo a OC inteira (texto ou imagens) com as regras acima. **Pedido de saldo** (`Saldo` = Sim ou `Pedido Pai` preenchido): rode também a Verificação 3 (`vp.verifica_saldo(d)`) e faça a verificação 1 com a soma da família (`vp.tabela_familia(d)`) contra a OC, usando a OC do pai quando o saldo não tiver a própria (o relatório conta como `COM OC`).
 4. **Veredito:** qualquer ❌ ou ⚠️ (de qualquer verificação) = `OBSERVAR INCONSISTENCIAS`; só ✅, ➖ e ℹ️ = `CONSISTENCIA OK`.
 5. **E-mail, um por pedido:** `send_message` (Gmail) para `claudio@solnascentepapeis.com.br`.
    - Assunto: `PEDIDO <nº curto> / CONSISTENCIA OK` ou `PEDIDO <nº curto> / OBSERVAR INCONSISTENCIAS` (nº curto = fim da chave, ex. `23573`; escrever exatamente assim, sem acento).
@@ -224,7 +245,156 @@ def coletar(numero, pasta=None):
     cliente = _cliente(pedido)
     pasta = pasta or f'oc_{chave}'
     oc = baixar_oc(chave, pedido.get(COL_OC), pasta)
-    return dict(chave=chave, pedido=pedido, itens=itens, cliente=cliente, oc=oc)
+    d = dict(chave=chave, pedido=pedido, itens=itens, cliente=cliente, oc=oc, familia=None)
+    if pedido.get('Saldo') or pedido.get('Pedido Pai'):
+        d['familia'] = familia(chave)
+        if not oc:   # saldo sem OC própria: usa a OC do pai mais próximo que tiver
+            for f in d['familia']['cadeia'][1:]:
+                if f['pedido'].get(COL_OC):
+                    d['oc'] = baixar_oc(f['chave'], f['pedido'][COL_OC], pasta)
+                    if d['oc']:
+                        d['oc']['origem'] = f['chave']
+                    break
+    return d
+
+
+# ---------------------------------------------------------------- pedidos de saldo
+COLS_FAM = ['Pedido #', 'Pedido Pai', 'Saldo', 'Situação', 'Cliente', 'CNPJ', COL_OC, 'Previsão OC',
+            'Total Itens', 'Total Pedido', 'Criado em']
+COLS_ITEM_FAM = ['Pedido', 'Produto', 'Nome', 'Formato', 'Substrato', 'Cores', 'Qtd', 'Unid', 'Valor', 'Sub Total']
+
+
+def _membro(chave):
+    p = td.registro('Pedido', chave, COLS_FAM)
+    if not p:
+        return None
+    its = td.consultar('Item', COLS_ITEM_FAM, filtro='[Pedido]="%s"' % chave.replace('"', '""'))
+    return dict(chave=chave, pedido=p, itens=its)
+
+
+def familia(chave, max_niveis=15):
+    """Pedido de saldo: sobe pelo 'Pedido Pai' até o pedido original (saldo do saldo incluído) e
+    junta todos os saldos do original. Devolve dict(cadeia=[atual, pai, avô, ..., original],
+    membros=[original + todos os saldos, em ordem de criação], erros=[texto])."""
+    cadeia, erros, vistos = [], [], set()
+    atual = chave
+    while atual and len(cadeia) < max_niveis:
+        if atual in vistos:
+            erros.append(f'ciclo no Pedido Pai em {atual}')
+            break
+        vistos.add(atual)
+        m = _membro(atual)
+        if not m:
+            erros.append(f'Pedido Pai {atual} não encontrado')
+            break
+        cadeia.append(m)
+        atual = m['pedido'].get('Pedido Pai')
+    raiz = cadeia[-1]['chave'] if cadeia else chave
+    membros, fila, vistos = {}, [raiz], set()
+    for m in cadeia:
+        membros[m['chave']] = m
+    while fila:                                   # descendentes do original (irmãos e saldos de saldo)
+        k = fila.pop(0)
+        if k in vistos:
+            continue
+        vistos.add(k)
+        if k not in membros:
+            m = _membro(k)
+            if m:
+                membros[k] = m
+        filhos = td.consultar('Pedido', ['Pedido #'], filtro='[Pedido Pai]="%s"' % k.replace('"', '""'))
+        fila += [f['Pedido #'] for f in filhos]
+    ordem = sorted(membros.values(), key=lambda m: str(m['pedido'].get('Criado em') or ''))
+    return dict(cadeia=cadeia, membros=ordem, raiz=raiz, erros=erros)
+
+
+def _chave_item(it):
+    return (str(it.get('Produto') or it.get('Nome') or '').strip().upper(),
+            re.sub(r'\s', '', str(it.get('Formato') or '')).upper())
+
+
+def consolidado(fam):
+    """Itens somados da família (original + saldos, sem os CANCELADOS):
+    {(produto, formato): dict(nome, unid={...}, valor={...}, qtd_total, por_pedido={chave: qtd})}."""
+    out = {}
+    for m in fam['membros']:
+        if m['pedido'].get('Situação') == 'CANCELADO':
+            continue
+        for it in m['itens']:
+            c = out.setdefault(_chave_item(it), dict(nome=f"{it.get('Nome') or it.get('Produto')} {it.get('Formato') or ''}".strip(),
+                                                    unid=set(), valor=set(), qtd_total=0.0, por_pedido={}))
+            q = _n(it.get('Qtd')) or 0
+            c['unid'].add(str(it.get('Unid') or '').upper())
+            c['valor'].add(round(_n(it.get('Valor')) or 0, 4))
+            c['qtd_total'] += q
+            c['por_pedido'][m['chave']] = c['por_pedido'].get(m['chave'], 0) + q
+    return out
+
+
+def verifica_saldo(d):
+    """Verificação 3: pedido de saldo × pedido pai (e avós) × família inteira.
+    Mesmo formato de consistencia(): [(status, item, pedido, referência, detalhe)]."""
+    p, fam = d['pedido'], d.get('familia')
+    out = []
+    add = lambda st, item, val='', ref='', det='': out.append((st, item, str(val or ''), str(ref or ''), det))
+    if not p.get('Saldo') and not p.get('Pedido Pai'):
+        return out
+    if p.get('Saldo') and not p.get('Pedido Pai'):
+        add('ERRO', 'Pedido Pai', 'vazio', 'Saldo = Sim', 'Saldo sem o pedido pai: não dá para conferir o restante da OC.')
+        return out
+    if p.get('Pedido Pai') and not p.get('Saldo'):
+        add('ATENÇÃO', 'Saldo', 'não marcado', f"Pedido Pai {p.get('Pedido Pai')}", 'Tem pedido pai mas Saldo não está marcado.')
+    for e in fam['erros']:
+        add('ERRO', 'Cadeia de saldos', e)
+    cadeia = fam['cadeia']
+    add('INFO', 'Cadeia', ' → '.join(m['chave'] for m in cadeia), f"original {fam['raiz']}",
+        f"{len(cadeia) - 1} nível(is) acima; família com {len(fam['membros'])} pedido(s): "
+        + ', '.join(f"{m['chave']}{' (CANCELADO)' if m['pedido'].get('Situação') == 'CANCELADO' else ''}" for m in fam['membros']))
+    # cliente, CNPJ e prazo da OC iguais aos do pai
+    for m in cadeia[1:]:
+        pp = m['pedido']
+        if str(pp.get('Cliente')) != str(p.get('Cliente')):
+            add('ERRO', f"Cliente × {m['chave']}", p.get('Cliente'), pp.get('Cliente'), 'Saldo com cliente diferente do pai.')
+        elif _dig(pp.get('CNPJ')) and _dig(p.get('CNPJ')) and _dig(pp.get('CNPJ')) != _dig(p.get('CNPJ')):
+            add('ERRO', f"CNPJ × {m['chave']}", p.get('CNPJ'), pp.get('CNPJ'), 'Saldo com CNPJ diferente do pai.')
+    pai = cadeia[1]['pedido'] if len(cadeia) > 1 else {}
+    if pai and str(pai.get('Previsão OC') or '')[:10] != str(p.get('Previsão OC') or '')[:10]:
+        add('ATENÇÃO', 'Previsão OC × pai', str(p.get('Previsão OC') or 'vazia')[:10], str(pai.get('Previsão OC') or 'vazia')[:10],
+            'O prazo da OC é o mesmo da OC original; confirmar se a data foi renegociada.')
+    # item a item: unidade e preço iguais aos do pai (ou do ancestral mais próximo que tenha o item)
+    for it in d['itens']:
+        k, nome = _chave_item(it), f"{it.get('Nome') or it.get('Produto')} {it.get('Formato') or ''}".strip()
+        ref = next(((m['chave'], x) for m in cadeia[1:] for x in m['itens'] if _chave_item(x) == k), None)
+        if not ref:
+            add('INFO', f'{nome}: no pai', 'só no saldo', '', 'Item saiu inteiro do pai; quantidade e preço se conferem pela OC.')
+            continue
+        kp, x = ref
+        u, up = str(it.get('Unid') or '').upper(), str(x.get('Unid') or '').upper()
+        v, vp_ = _n(it.get('Valor')) or 0, _n(x.get('Valor')) or 0
+        add('OK' if u == up else 'ERRO', f'{nome}: unidade × {kp}', u or 'vazia', up or 'vazia')
+        add('OK' if abs(v - vp_) <= 0.01 else 'ERRO', f'{nome}: preço × {kp}', f'{v:.2f}', f'{vp_:.2f}',
+            '' if abs(v - vp_) <= 0.01 else f'Diferença {v - vp_:+.2f} por {u or "unid"} ({(v / vp_ - 1) * 100:+.1f}%).' if vp_ else '')
+    # unidade e preço iguais em toda a família
+    for k, c in consolidado(fam).items():
+        if len(c['unid']) > 1:
+            add('ERRO', f"{c['nome']}: unidade na família", '/'.join(sorted(c['unid'])), '', 'Mesmo item com unidades diferentes entre pai e saldos.')
+        if len(c['valor']) > 1:
+            add('ERRO', f"{c['nome']}: preço na família", ' / '.join(f'{x:.2f}' for x in sorted(c['valor'])), '',
+                'Mesmo item com preços diferentes entre pai e saldos.')
+    return out
+
+
+def tabela_familia(d):
+    """Texto com a soma dos itens da família, para comparar com a OC original (verificação 1)."""
+    fam = d.get('familia')
+    if not fam:
+        return ''
+    ks = [m['chave'] for m in fam['membros'] if m['pedido'].get('Situação') != 'CANCELADO']
+    linhas = ['Item | Unid | Preço | ' + ' | '.join(ks) + ' | TOTAL FAMÍLIA']
+    for c in consolidado(fam).values():
+        linhas.append(f"{c['nome']} | {'/'.join(sorted(c['unid']))} | {'/'.join(f'{x:.2f}' for x in sorted(c['valor']))} | "
+                      + ' | '.join(f"{c['por_pedido'].get(k, 0):g}" for k in ks) + f" | {c['qtd_total']:g}")
+    return '\n'.join(linhas)
 
 
 def _limpo(reg):
@@ -240,11 +410,13 @@ def resumo(d):
     partes += [json.dumps(_limpo(i), ensure_ascii=False, indent=1) for i in d['itens']]
     partes += ['CLIENTE', json.dumps(_limpo(d['cliente']), ensure_ascii=False, indent=1) if d['cliente']
                else '(cliente não localizado: conferir manualmente)']
+    if d.get('familia'):
+        partes += ['FAMÍLIA DE SALDO (soma para comparar com a OC original)', tabela_familia(d)]
     oc = d['oc']
     if not oc:
         partes.append('OC: não anexada')
     else:
-        partes.append(f"OC: {oc['arquivo']}")
+        partes.append(f"OC: {oc['arquivo']}" + (f" (anexada no pai {oc['origem']})" if oc.get('origem') else ''))
         if oc['imagens']:
             partes.append('Imagens para leitura visual: ' + ', '.join(oc['imagens']))
         partes.append(oc['texto'])
@@ -349,7 +521,9 @@ def consistencia(d):
     # OC
     if not d['oc']:
         add('INFO', 'OC', 'não anexada', '', 'Pedido sem OC: conferida só a consistência interna.')
-    elif not p.get('Previsão OC'):
+    elif d['oc'].get('origem'):
+        add('INFO', 'OC', f"do pai {d['oc']['origem']}", '', 'Saldo sem OC própria: usada a OC do pedido pai.')
+    if d['oc'] and not p.get('Previsão OC'):
         add('ERRO', 'Previsão OC', 'vazia', '', 'OC anexada sem o prazo dela lançado em Previsão OC.')
     return out
 ```
