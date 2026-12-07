@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v1.1.0 – 07/12/2026
+- Toda resposta leva cópia (cc) para saitama@solnascentepapeis.com.br, para o "Responder a todos" voltar ao marcador `Claude SN`.
+- Aviso fixo no começo de toda resposta: "Para responder ao Saitama, use "Responder a todos" ou escreva para saitama@solnascentepapeis.com.br."; assinatura passa a trazer o endereço do Saitama.
+- Regra explícita: mensagem com remetente ccardozo29@gmail.com ou saitama@solnascentepapeis.com.br, ou com marcador SENT, é do próprio Saitama e nunca fica pendente (cobre a cópia que volta pelo filtro). A assinatura citada no texto não é usada como sinal.
+
 ## v1.0.0 – 07/12/2026
 Primeira versão:
 - SAITAMA, estagiário virtual da Sol Nascente no e-mail (saitama@solnascentepapeis.com.br → Gmail ccardozo29@gmail.com, marcador `Claude SN`).
