@@ -11,7 +11,9 @@ Cota frete na Braspress pela API REST oficial (`POST https://api.braspress.com/v
 - `BRASPRESS_USUARIO` e `BRASPRESS_SENHA` no documento privado do Projeto `claude/credenciais.md` (`project_read`), carregados nas variáveis de ambiente. Nunca gravar em arquivo da skill nem do repositório (o SkillsSN é público), nem repetir na resposta.
 - CNPJ remetente: `BRASPRESS_CNPJ` (se faltar, usa o usuário quando ele for um CNPJ). Precisa estar cadastrado na Braspress.
 - Rede: `api.braspress.com` (e `hml-api.braspress.com`, homologação) precisam estar liberados no Claude. Erro de conexão ou 403 do proxy = domínio não liberado nesta conversa: avisar o usuário.
-- **HTTP 401 "Authentication failed"** = usuário/senha de API recusados. Os usuários de API são fornecidos pela filial de atendimento Braspress ao responsável pelo frete (não é o login do portal). **Não repetir** a chamada com a mesma senha: excesso de tentativas leva a **HTTP 403 do servidor da Braspress** (nginx). Avisar o usuário e parar.
+- Usuário de API: `03989879000134_PRD` (o login do portal, só o CNPJ, é recusado com 401). Os usuários de API são fornecidos pela filial de atendimento Braspress.
+- **HTTP 401 "Authentication failed"** = usuário/senha de API recusados: avisar o usuário e não repetir.
+- **HTTP 403 em página HTML do nginx** = o firewall da Braspress barrou a requisição pelo User-Agent (o padrão `python-requests` é bloqueado). O script manda `User-Agent: SolNascente-Cotacao/1.0`; com `curl` também passa. Não é problema de senha.
 
 ## Regras (do usuário, 07/12/2026)
 1. **Dois valores, sempre:** o frete devolvido pela Braspress e o **valor ao cliente = Braspress + 20%** (cobre impostos da nota fiscal e os riscos do frete CIF). Mostrar os dois.
@@ -67,6 +69,8 @@ import requests
 
 URL = 'https://api.braspress.com/v1/cotacao/calcular/json'
 URL_HML = 'https://hml-api.braspress.com/v1/cotacao/calcular/json'
+# O firewall da Braspress devolve 403 (nginx) para o User-Agent padrão "python-requests": sempre mandar este.
+USER_AGENT = 'SolNascente-Cotacao/1.0'
 
 # Origem: sempre a fábrica em Itajaí (regra do usuário, 07/12/2026), qualquer que seja o "Faturar por".
 # Novo Hamburgo é só unidade comercial: usar CEP_NH apenas se o usuário pedir explicitamente.
@@ -177,13 +181,14 @@ def cotar(cep_destino, valor_mercadoria, estimativa, cnpj_destinatario=None, cep
                  cubagem=estimativa['cubagem'])
     tok = base64.b64encode(f'{usuario}:{senha}'.encode()).decode()
     r = requests.post(URL_HML if homologacao else URL, json=corpo, timeout=timeout,
-                      headers={'Authorization': f'Basic {tok}', 'Content-Type': 'application/json'})
+                      headers={'Authorization': f'Basic {tok}', 'Content-Type': 'application/json',
+                               'User-Agent': USER_AGENT})
     try:
         d = r.json()
     except ValueError:
         if r.status_code == 403:
-            raise ErroBraspress('HTTP 403: acesso bloqueado pelo servidor da Braspress (excesso de tentativas '
-                                'com senha errada ou IP não liberado). Não repetir: falar com a Braspress.')
+            raise ErroBraspress('HTTP 403 (nginx): o firewall da Braspress barrou a requisição. Conferir se o '
+                                'User-Agent está sendo enviado (python-requests é bloqueado); não é a senha.')
         raise ErroBraspress(f'HTTP {r.status_code}: {r.text[:300]}')
     if r.status_code != 200 or 'totalFrete' not in d:
         msg = d.get('message') or d

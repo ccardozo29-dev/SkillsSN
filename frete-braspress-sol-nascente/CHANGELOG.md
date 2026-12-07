@@ -1,5 +1,9 @@
 # Changelog: frete-braspress-sol-nascente
 
+## v1.2.1 – 07/12/2026
+- Correção: o firewall da Braspress devolvia 403 para o User-Agent padrão do Python (`python-requests`); o script agora manda `User-Agent: SolNascente-Cotacao/1.0`. Primeira cotação real feita com sucesso (usuário de API `..._PRD`).
+- Mensagens de erro 401/403 corrigidas (o 403 era confundido com bloqueio por senha errada).
+
 ## v1.2.0 – 07/12/2026
 - Papel impresso pesa +1 g/m² (seda 20 g impressa → 21 g). Nos pedidos do TeamDesk, item com "Cores" preenchido (e diferente de "SEM IMPRESSÃO") conta como impresso; na cotação avulsa, `impresso=True`.
 - Cotação avulsa sem valor da mercadoria: estimar pelo preço de itens parecidos no TeamDesk e avisar.
