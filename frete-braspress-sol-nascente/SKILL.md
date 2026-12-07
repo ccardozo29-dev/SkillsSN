@@ -15,7 +15,7 @@ Cota frete na Braspress pela API REST oficial (`POST https://api.braspress.com/v
 
 ## Regras (do usuário, 07/12/2026)
 1. **Dois valores, sempre:** o frete devolvido pela Braspress e o **valor ao cliente = Braspress + 20%** (cobre impostos da nota fiscal e os riscos do frete CIF). Mostrar os dois.
-2. **Peso = papel + embalagem.** Papel: folhas × área da folha (m²) × gramatura (g/m²) ÷ 1000. Conversões: 1 RESMA = 400 folhas, 1 MIL = 1000 folhas; unidade KG = o próprio peso. Gramatura vem do substrato ("SEDA 20grm" → 20).
+2. **Peso = papel + embalagem.** Papel: folhas × área da folha (m²) × gramatura (g/m²) ÷ 1000. Conversões: 1 RESMA = 400 folhas, 1 MIL = 1000 folhas; unidade KG = o próprio peso. Gramatura vem do substrato ("SEDA 20grm" → 20). **Papel impresso pesa +1 g/m²** (regra do usuário, 07/12/2026: seda 20 g com impressão → calcular com 21 g); sem impressão, a gramatura do substrato. No pedido do TeamDesk, o item é impresso quando o campo "Cores" está preenchido e não diz "SEM IMPRESSÃO".
 3. **Caixas:** caixa de papelão **51 × 41 × 8 cm**; **1 caixa a cada 500 folhas** de 50x70 (a resma é dobrada uma vez). Folhas menores contam pela área equivalente de 50x70 (ex.: 1000 folhas 30x70 = 600 equivalentes = 2 caixas). Folha maior que 50x70: conta 500 folhas por caixa e avisa para confirmar. Volumes = nº de caixas; a cubagem vai com as medidas da caixa.
 4. **Peso da caixa vazia: 0,35 kg por caixa (estimativa, ainda não confirmada pelo usuário).** Quando o usuário informar o peso real, trocar `CAIXA_PESO_KG` e subir a versão.
 5. **Origem: sempre Itajaí, CEP 88310-640** (a fábrica fica em Itajaí), qualquer que seja o "Faturar por" (Matriz, Filial NH ou Fibra). Novo Hamburgo é só unidade comercial: **nunca cotar a partir de NH**, a não ser que o usuário peça explicitamente (aí usar `cep_origem=bp.CEP_NH`, 93510-205). Pedido da **Fibra** é cotado com o login e a tabela da Sol Nascente (avisar; se a Fibra ganhar login próprio, incluir aqui).
@@ -36,11 +36,11 @@ c = bp.cotar_pedido('I202612-23619')
 print(bp.texto(c))
 
 # 2) Cotação avulsa (sem pedido)
-est = bp.estimar([{'formato': '50x70', 'qtd': 2, 'unid': 'MIL', 'substrato': 'SEDA 20grm'}])
+est = bp.estimar([{'formato': '50x70', 'qtd': 2, 'unid': 'MIL', 'substrato': 'SEDA 20grm', 'impresso': True}])
 c = bp.cotar('01413000', 1500.00, est, cnpj_destinatario='27646332000102', cep_origem=bp.CEP_ITAJAI)
 print(bp.texto(c))
 ```
-Falta dado para a cotação avulsa (CEP de destino, valor da mercadoria, formato, quantidade, gramatura)? Perguntar ao usuário antes de cotar.
+Na cotação avulsa, passe `impresso=True` no item quando houver impressão (a função soma 1 g). Falta dado (CEP de destino, formato, quantidade, gramatura, se é impresso)? Perguntar antes de cotar. Sem valor da mercadoria, estimar pelo preço de itens parecidos no TeamDesk (mesmo formato, substrato e unidade) e dizer que o valor foi estimado.
 
 ## Resposta ao usuário
 Curta, em linguagem simples: frete Braspress, **frete ao cliente (+20%)**, prazo em dias, id e validade da cotação, origem → destino, peso (papel + caixas = total) e volumes, e os avisos. Valores em R$ com vírgula.
@@ -116,7 +116,8 @@ def gramatura(substrato):
 
 
 def estimar(itens, caixa_peso=CAIXA_PESO_KG):
-    """itens: dicts com formato, qtd, unid e gramatura (ou substrato). Unid KG: o peso é a própria qtd.
+    """itens: dicts com formato, qtd, unid, gramatura (ou substrato) e impresso (True soma 1 g/m²).
+    Unid KG: o peso é a própria qtd.
     Devolve peso do papel, nº de caixas, peso das caixas, peso total, volumes, cubagem e avisos."""
     peso_papel = folhas_eq = 0.0
     avisos, linhas = [], []
@@ -124,6 +125,8 @@ def estimar(itens, caixa_peso=CAIXA_PESO_KG):
         unid = str(it.get('unid') or 'UN').upper().strip()
         qtd = _num(it.get('qtd')) or 0
         g = _num(it.get('gramatura')) or gramatura(it.get('substrato'))
+        if g and it.get('impresso'):
+            g += IMPRESSAO_G
         a, b = formato_m(it.get('formato'))
         area = a * b
         if unid == 'KG':
@@ -197,7 +200,13 @@ def cotar(cep_destino, valor_mercadoria, estimativa, cnpj_destinatario=None, cep
 
 COLS_PEDIDO = ['Pedido #', 'Empresa', 'CNPJ', 'CEP Cliente', 'Cidade Cliente', 'UF Cliente', 'Total Pedido',
                'Tipo de Frete', 'Faturar por', 'Transportadora', 'Peso Sugerido', 'R$ Frete', 'R$ Frete Cobrado']
-COLS_ITEM = ['Nome', 'Formato', 'Qtd', 'Unid', 'Substrato', 'Peso sugerido']
+COLS_ITEM = ['Nome', 'Formato', 'Qtd', 'Unid', 'Substrato', 'Cores', 'Peso sugerido']
+IMPRESSAO_G = 1                   # papel impresso: +1 g/m² sobre a gramatura do substrato (20 g -> 21 g)
+
+
+def _impresso(cores):
+    c = str(cores or '').strip().upper()
+    return bool(c) and 'SEM IMPRESS' not in c
 
 
 def cotar_pedido(pedido, modal='R', cep_origem=CEP_ITAJAI, **kw):
@@ -208,8 +217,8 @@ def cotar_pedido(pedido, modal='R', cep_origem=CEP_ITAJAI, **kw):
     if not p:
         raise ErroBraspress(f'pedido {pedido} não encontrado')
     itens = td.consultar('Item', COLS_ITEM, filtro=f'[Pedido]="{pedido}"')
-    est = estimar([dict(formato=i['Formato'], qtd=i['Qtd'], unid=i['Unid'], substrato=i['Substrato'])
-                   for i in itens])
+    est = estimar([dict(formato=i['Formato'], qtd=i['Qtd'], unid=i['Unid'], substrato=i['Substrato'],
+                        impresso=_impresso(i.get('Cores'))) for i in itens])
     fat = (p.get('Faturar por') or '').strip()
     if fat.startswith('FIBRA'):
         est['avisos'].append('pedido faturado pela Fibra: cotado com o login/tabela da Sol Nascente')
