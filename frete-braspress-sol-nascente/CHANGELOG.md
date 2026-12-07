@@ -1,5 +1,9 @@
 # Changelog: frete-braspress-sol-nascente
 
+## v1.1.0 – 07/12/2026
+- Origem sempre Itajaí (CEP 88310-640, onde fica a fábrica), qualquer que seja o "Faturar por". Novo Hamburgo é só unidade comercial: deixou de ser origem automática dos pedidos da Filial NH e só é usado se o usuário pedir (`cep_origem=bp.CEP_NH`).
+- Mensagem clara quando falta o CNPJ remetente (`BRASPRESS_CNPJ`).
+
 ## v1.0.0 – 07/12/2026
 Primeira versão:
 - Cotação na API REST oficial da Braspress (`/v1/cotacao/calcular/json`, HTTP Basic) com o script `braspress.py`, por pedido do TeamDesk (`cotar_pedido`) ou avulsa (`estimar` + `cotar`).

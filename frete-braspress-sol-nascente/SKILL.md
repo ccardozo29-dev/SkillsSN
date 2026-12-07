@@ -18,7 +18,7 @@ Cota frete na Braspress pela API REST oficial (`POST https://api.braspress.com/v
 2. **Peso = papel + embalagem.** Papel: folhas × área da folha (m²) × gramatura (g/m²) ÷ 1000. Conversões: 1 RESMA = 400 folhas, 1 MIL = 1000 folhas; unidade KG = o próprio peso. Gramatura vem do substrato ("SEDA 20grm" → 20).
 3. **Caixas:** caixa de papelão **51 × 41 × 8 cm**; **1 caixa a cada 500 folhas** de 50x70 (a resma é dobrada uma vez). Folhas menores contam pela área equivalente de 50x70 (ex.: 1000 folhas 30x70 = 600 equivalentes = 2 caixas). Folha maior que 50x70: conta 500 folhas por caixa e avisa para confirmar. Volumes = nº de caixas; a cubagem vai com as medidas da caixa.
 4. **Peso da caixa vazia: 0,35 kg por caixa (estimativa, ainda não confirmada pelo usuário).** Quando o usuário informar o peso real, trocar `CAIXA_PESO_KG` e subir a versão.
-5. **Origem pelo "Faturar por":** Matriz (ITJ) e Fibra (ITJ) → CEP **88310-640** (Itajaí); Filial (NH) → CEP **93510-205** (Novo Hamburgo). Pedido da **Fibra** é cotado com o login e a tabela da Sol Nascente (avisar; se a Fibra ganhar login próprio, incluir aqui).
+5. **Origem: sempre Itajaí, CEP 88310-640** (a fábrica fica em Itajaí), qualquer que seja o "Faturar por" (Matriz, Filial NH ou Fibra). Novo Hamburgo é só unidade comercial: **nunca cotar a partir de NH**, a não ser que o usuário peça explicitamente (aí usar `cep_origem=bp.CEP_NH`, 93510-205). Pedido da **Fibra** é cotado com o login e a tabela da Sol Nascente (avisar; se a Fibra ganhar login próprio, incluir aqui).
 6. **Tipo de frete:** CIF → `tipoFrete=1`; FOB → `2` (FOB exige o destinatário cadastrado na Braspress). Modal rodoviário (`R`) por padrão; aéreo (`A`) só se pedirem.
 7. Destinatário: CNPJ/CPF do cliente. Sem ele, cota com o CNPJ remetente e a Braspress calcula pelo CEP de destino (avisar).
 8. A cotação vale até 23h59m59s do dia em que foi feita: dizer isso junto com o id da cotação.
@@ -68,14 +68,10 @@ import requests
 URL = 'https://api.braspress.com/v1/cotacao/calcular/json'
 URL_HML = 'https://hml-api.braspress.com/v1/cotacao/calcular/json'
 
-# Origem conforme "Faturar por" do pedido (CEPs informados pelo usuário em 07/12/2026).
+# Origem: sempre a fábrica em Itajaí (regra do usuário, 07/12/2026), qualquer que seja o "Faturar por".
+# Novo Hamburgo é só unidade comercial: usar CEP_NH apenas se o usuário pedir explicitamente.
 CEP_ITAJAI = '88310640'
 CEP_NH = '93510205'
-ORIGEM_POR_FATURAMENTO = {
-    'SOL NASCENTE PAPÉIS MATRIZ (ITJ)': CEP_ITAJAI,
-    'FIBRA PAPÉIS (ITJ / SIMPLES)': CEP_ITAJAI,
-    'SOL NASCENTE PAPÉIS FILIAL (NH)': CEP_NH,
-}
 
 ACRESCIMO_CLIENTE = 0.20          # valor ao cliente = Braspress + 20% (impostos da NF e risco do CIF)
 
@@ -168,6 +164,8 @@ def cotar(cep_destino, valor_mercadoria, estimativa, cnpj_destinatario=None, cep
     if not usuario or not senha:
         raise ErroBraspress('BRASPRESS_USUARIO / BRASPRESS_SENHA não definidos (ver claude/credenciais.md)')
     remetente = _so_digitos(cnpj_remetente or os.environ.get('BRASPRESS_CNPJ') or usuario)
+    if not remetente:
+        raise ErroBraspress('CNPJ remetente não definido (BRASPRESS_CNPJ em claude/credenciais.md)')
     destinatario = _so_digitos(cnpj_destinatario) or remetente
     corpo = dict(cnpjRemetente=int(remetente), cnpjDestinatario=int(destinatario), modal=modal,
                  tipoFrete=str(tipo_frete), cepOrigem=int(_so_digitos(cep_origem)),
@@ -202,8 +200,9 @@ COLS_PEDIDO = ['Pedido #', 'Empresa', 'CNPJ', 'CEP Cliente', 'Cidade Cliente', '
 COLS_ITEM = ['Nome', 'Formato', 'Qtd', 'Unid', 'Substrato', 'Peso sugerido']
 
 
-def cotar_pedido(pedido, modal='R', **kw):
-    """Lê o pedido e os itens no TeamDesk (somente leitura) e cota. Precisa de teamdesk.py e TEAMDESK_TOKEN."""
+def cotar_pedido(pedido, modal='R', cep_origem=CEP_ITAJAI, **kw):
+    """Lê o pedido e os itens no TeamDesk (somente leitura) e cota. Precisa de teamdesk.py e TEAMDESK_TOKEN.
+    Origem sempre Itajaí; outra origem (ex. CEP_NH) só se o usuário pedir."""
     import teamdesk as td
     p = td.registro('Pedido', pedido, COLS_PEDIDO)
     if not p:
@@ -212,14 +211,11 @@ def cotar_pedido(pedido, modal='R', **kw):
     est = estimar([dict(formato=i['Formato'], qtd=i['Qtd'], unid=i['Unid'], substrato=i['Substrato'])
                    for i in itens])
     fat = (p.get('Faturar por') or '').strip()
-    origem = ORIGEM_POR_FATURAMENTO.get(fat, CEP_ITAJAI)
-    if fat not in ORIGEM_POR_FATURAMENTO:
-        est['avisos'].append(f'"Faturar por" = {fat!r}: usei origem Itajaí')
     if fat.startswith('FIBRA'):
         est['avisos'].append('pedido faturado pela Fibra: cotado com o login/tabela da Sol Nascente')
     tipo = 2 if (p.get('Tipo de Frete') or '').upper() == 'FOB' else 1
     c = cotar(p['CEP Cliente'], p.get('Total Pedido') or 0, est, cnpj_destinatario=p.get('CNPJ'),
-              cep_origem=origem, tipo_frete=tipo, modal=modal, **kw)
+              cep_origem=cep_origem, tipo_frete=tipo, modal=modal, **kw)
     c['pedido_td'] = p
     return c
 
