@@ -1,5 +1,8 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.18.0 – 09/12/2026
+- tiiny.host: rotação automática. Com mais de 900 projetos publicados, o `publicar_tiiny.publicar()` apaga o projeto mais antigo (pela data de criação) antes de publicar um novo, confere que sumiu e devolve o link apagado em `r['apagado']`, que deve ser informado na entrega. Atualizar um link existente não apaga nada.
+
 ## v1.17.0 – 03/12/2026
 - Regra do usuário: com fundo chapado de cor um pouco escura, os elementos claros impressos por cima (ex.: branco sobre azul) ficam puxados para a cor do fundo. Na arte, esses elementos levam uns 30% de transparência (`setFillAlpha(0.7)`), com o fundo opaco por baixo para nenhuma outra cor (grade, listras) aparecer através deles.
 - Observações da ficha: avisar o cliente que o branco (ou a cor clara) fica levemente puxado para o fundo na impressão. Primeiro caso: HiDogz 2026 v2.

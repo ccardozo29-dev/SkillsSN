@@ -1166,7 +1166,8 @@ print(r['link'], r['download_desativado'])     # https://nomedaarte50x70v1.tiiny
 ```
    - Nome do link: título completo da arte + formato + versão, minúsculas, sem espaços, acentos ou símbolos (`nome_link()`; ex.: "Nome da Arte" 50x70 v1 → `nomedaarte50x70v1`), sempre em `.tiiny.site`.
    - **Downloads desativados** pela configuração `disableExportPdf: true` (a mesma do botão "Disable PDF Downloads"); o script confere depois e devolve `download_desativado`.
-   - Antes de enviar, o script confere o limite de projetos do plano (999 em 19/11/2026) e o tamanho máximo do arquivo (10 MB). Se o limite estiver estourado, avisar o usuário; não apagar projetos antigos sem pedido explícito e sem ele aprovar a lista.
+   - Antes de enviar, o script confere o limite de projetos do plano (999 em 19/11/2026) e o tamanho máximo do arquivo (10 MB).
+   - **Rotação automática (regra do usuário, 09/12/2026):** quando a conta tiver **mais de 900 projetos publicados**, o script **apaga o projeto mais antigo** (pela data de criação) **antes** de publicar o novo, sem pedir confirmação. Só apaga um por publicação, e só quando for projeto novo (atualizar um link existente não apaga nada). Nunca apaga o próprio link que está sendo publicado. O link apagado volta em `r['apagado']` e **deve ser informado na entrega** (ex.: "Para abrir espaço, apaguei o link mais antigo: gnomo70x30v1.tiiny.site, de 18/05/2026"). Se a exclusão falhar, o script para sem publicar: avisar o usuário. Fora dessa regra, não apagar projetos sem pedido explícito.
    - Se o nome já existe, o script para. Perguntar se é para atualizar aquele projeto (`atualizar=True`, troca o arquivo e mantém o link) ou publicar com outra versão.
 5. Devolver ao usuário o link **sempre dentro de um bloco de código** (três crases, só o link, sem mais nada dentro), para aparecer com o botão de copiar e ele repassar ao vendedor com um toque (regra do usuário, 24/11/2026). Ex.:
    ```text
@@ -1192,6 +1193,7 @@ import requests
 API = 'https://api.tiiny.host/v3/external/pub'
 SUFIXO = '.tiiny.site'
 UA = {'user-agent': 'n8n'}        # a API recusa o user-agent padrão em algumas rotas
+LIMITE_ROTACAO = 900              # mais de 900 projetos: apaga o mais antigo antes de publicar um novo (09/12/2026)
 
 
 class ErroTiiny(Exception):
@@ -1224,11 +1226,32 @@ def perfil():
 
 
 def situacao():
-    """Quantos projetos a conta tem, o limite do plano e os subdomínios existentes."""
+    """Quantos projetos a conta tem, o limite do plano, os subdomínios existentes e os links (com 'created')."""
     p = perfil()
     links = p.get('links', [])
     return dict(projetos=len(links), limite=p.get('maxLinks'), max_mb=(p.get('maxFileSize') or 0) / 1000,
-                dominios={l.get('subdomain') for l in links})
+                dominios={l.get('subdomain') for l in links}, links=links)
+
+
+def mais_antigo(exceto=None):
+    """Link mais antigo da conta pela data de criação (ignora `exceto`). Devolve dict(dominio, criado) ou None."""
+    links = [l for l in situacao()['links'] if l.get('subdomain') and l.get('created') and l['subdomain'] != exceto]
+    if not links:
+        return None
+    l = min(links, key=lambda x: x['created'])
+    return dict(dominio=l['subdomain'], criado=l['created'][:10])
+
+
+def apagar_mais_antigo(exceto=None):
+    """Rotação (regra do usuário, 09/12/2026): com mais de LIMITE_ROTACAO projetos, apaga o mais antigo antes
+    de publicar um novo. Confere que sumiu; se não, levanta erro e nada é publicado."""
+    alvo = mais_antigo(exceto)
+    if not alvo:
+        raise ErroTiiny('rotação: não achei projeto antigo para apagar')
+    resp = apagar(alvo['dominio'])
+    if alvo['dominio'] in situacao()['dominios']:
+        raise ErroTiiny(f"rotação: não consegui apagar {alvo['dominio']} ({resp}); nada foi publicado")
+    return alvo
 
 
 def site(dominio):
@@ -1246,6 +1269,10 @@ def publicar(pdf, nome, formato, versao, desativar_download=True, atualizar=Fals
     existe = dominio in st['dominios']
     if existe and not atualizar:
         raise ErroTiiny(f'{dominio} já existe: confirme com o usuário se é para atualizar (atualizar=True).')
+    apagado = None
+    if not existe and st['projetos'] > LIMITE_ROTACAO:
+        apagado = apagar_mais_antigo(exceto=dominio)
+        st = situacao()
     if not existe and st['limite'] and st['projetos'] >= st['limite']:
         raise ErroTiiny(f"limite de projetos atingido ({st['projetos']}/{st['limite']}): avise o usuário.")
     mb = os.path.getsize(pdf) / 1e6
@@ -1270,12 +1297,12 @@ def publicar(pdf, nome, formato, versao, desativar_download=True, atualizar=Fals
     if r.status_code >= 400 or resp.get('success') is False:
         raise ErroTiiny(f'upload: HTTP {r.status_code} {resp}')
     info = site(dominio) or {}
-    return dict(link=f'https://{dominio}', dominio=dominio,
+    return dict(link=f'https://{dominio}', dominio=dominio, apagado=apagado,
                 download_desativado=info.get('disableExportPdf'), resposta=resp)
 
 
 def apagar(dominio):
-    """Só com pedido explícito do usuário."""
+    """Só com pedido explícito do usuário, ou pela rotação automática de publicar() (mais de 900 projetos)."""
     r = requests.post(f'{API}/delete', headers=_hdr(), json={'link': dominio}, timeout=60)
     return r.json()
 ```
