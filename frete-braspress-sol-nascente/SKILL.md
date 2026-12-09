@@ -34,7 +34,7 @@ Cota frete na Braspress pela API REST oficial (`POST https://api.braspress.com/v
 ## Uso
 ```python
 import braspress as bp
-# 1) Pedido do TeamDesk (lê CNPJ, CEP do cliente, Total Pedido, Tipo de Frete, Faturar por e os itens)
+# 1) Pedido do TeamDesk (lê CNPJ, CEP do cliente, Total Itens, Tipo de Frete, Faturar por e os itens)
 c = bp.cotar_pedido('I202612-23619')
 print(bp.texto(c))
 
@@ -44,6 +44,9 @@ c = bp.cotar('01413000', 1500.00, est, cnpj_destinatario='27646332000102', cep_o
 print(bp.texto(c))
 ```
 Na cotação avulsa, passe `impresso=True` no item quando houver impressão (a função soma 1 g). Falta dado (CEP de destino, formato, quantidade, gramatura, se é impresso)? Perguntar antes de cotar. Sem valor da mercadoria, estimar pelo preço de itens parecidos no TeamDesk (mesmo formato, substrato e unidade) e dizer que o valor foi estimado.
+
+## Comparar com o frete orçado
+Quando pedirem para comparar a cotação com o frete do pedido: o orçado é o campo `R$ Frete` do pedido (o `Total Pedido` = `Total Itens` + `R$ Frete`). Mostrar numa tabela por pedido: orçado, Braspress, meta (+20%) e a diferença do orçado sobre o custo Braspress em %. Para achar os últimos pedidos Braspress: `td.consultar('Pedido', [...], filtro='[Transportadora]="BRASPRESS" and [Situação]<>"CANCELADO"', ordem=['Criado em//DESC'], limite=3)` (`ordem` é **lista**). Primeira análise (09/12/2026, 6 pedidos): orçado R$ 685, custo R$ 666, meta cerca de R$ 800; os orçamentos eram fixos (R$ 93 a R$ 135) e não acompanhavam o peso.
 
 ## Resposta ao usuário
 Curta, em linguagem simples: frete Braspress, **frete ao cliente (+20%)**, prazo em dias, id e validade da cotação, origem → destino, peso (papel + caixas = total) e volumes, e os avisos. Valores em R$ com vírgula.
@@ -204,7 +207,7 @@ def cotar(cep_destino, valor_mercadoria, estimativa, cnpj_destinatario=None, cep
                 estimativa=estimativa, destinatario_proprio=destinatario == remetente)
 
 
-COLS_PEDIDO = ['Pedido #', 'Empresa', 'CNPJ', 'CEP Cliente', 'Cidade Cliente', 'UF Cliente', 'Total Pedido',
+COLS_PEDIDO = ['Pedido #', 'Empresa', 'CNPJ', 'CEP Cliente', 'Cidade Cliente', 'UF Cliente', 'Total Pedido', 'Total Itens',
                'Tipo de Frete', 'Faturar por', 'Transportadora', 'Peso Sugerido', 'R$ Frete', 'R$ Frete Cobrado']
 COLS_ITEM = ['Nome', 'Formato', 'Qtd', 'Unid', 'Substrato', 'Cores', 'Peso sugerido']
 IMPRESSAO_G = 1                   # papel impresso: +1 g/m² sobre a gramatura do substrato (20 g -> 21 g)
@@ -226,7 +229,9 @@ def cotar_pedido(pedido, modal='R', cep_origem=CEP_ITAJAI, **kw):
     est = estimar([dict(formato=i['Formato'], qtd=i['Qtd'], unid=i['Unid'], substrato=i['Substrato'],
                         impresso=_impresso(i.get('Cores'))) for i in itens])
     tipo = 2 if (p.get('Tipo de Frete') or '').upper() == 'FOB' else 1
-    c = cotar(p['CEP Cliente'], p.get('Total Pedido') or 0, est, cnpj_destinatario=p.get('CNPJ'),
+    # Valor da mercadoria = Total Itens (o Total Pedido já soma o R$ Frete orçado)
+    valor = p.get('Total Itens') or p.get('Total Pedido') or 0
+    c = cotar(p['CEP Cliente'], valor, est, cnpj_destinatario=p.get('CNPJ'),
               cep_origem=cep_origem, tipo_frete=tipo, modal=modal, **kw)
     c['pedido_td'] = p
     return c

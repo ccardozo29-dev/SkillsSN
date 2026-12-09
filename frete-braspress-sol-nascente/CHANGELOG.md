@@ -1,5 +1,9 @@
 # Changelog: frete-braspress-sol-nascente
 
+## v1.3.0 – 09/12/2026
+- Correção: `cotar_pedido` usa o **Total Itens** como valor da mercadoria (o Total Pedido já inclui o R$ Frete orçado e inflava o seguro/ad valorem).
+- Nova seção "Comparar com o frete orçado": campo `R$ Frete`, tabela orçado × Braspress × meta (+20%), consulta dos últimos pedidos Braspress.
+
 ## v1.2.2 – 09/12/2026
 - O login de API é da Fibra (CNPJ 03.989.879/0001-34); a Sol Nascente não tem acesso via API, mas as duas compartilham a mesma tabela de fretes. Pedidos de ambas são cotados com esse login, e o aviso "faturado pela Fibra" (que estava invertido) saiu.
 
