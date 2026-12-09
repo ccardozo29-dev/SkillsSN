@@ -1,5 +1,8 @@
 # Changelog: frete-braspress-sol-nascente
 
+## v1.2.2 – 09/12/2026
+- O login de API é da Fibra (CNPJ 03.989.879/0001-34); a Sol Nascente não tem acesso via API, mas as duas compartilham a mesma tabela de fretes. Pedidos de ambas são cotados com esse login, e o aviso "faturado pela Fibra" (que estava invertido) saiu.
+
 ## v1.2.1 – 07/12/2026
 - Correção: o firewall da Braspress devolvia 403 para o User-Agent padrão do Python (`python-requests`); o script agora manda `User-Agent: SolNascente-Cotacao/1.0`. Primeira cotação real feita com sucesso (usuário de API `..._PRD`).
 - Mensagens de erro 401/403 corrigidas (o 403 era confundido com bloqueio por senha errada).

@@ -10,6 +10,7 @@ Cota frete na Braspress pela API REST oficial (`POST https://api.braspress.com/v
 ## Credenciais e rede
 - `BRASPRESS_USUARIO` e `BRASPRESS_SENHA` no documento privado do Projeto `claude/credenciais.md` (`project_read`), carregados nas variáveis de ambiente. Nunca gravar em arquivo da skill nem do repositório (o SkillsSN é público), nem repetir na resposta.
 - CNPJ remetente: `BRASPRESS_CNPJ` (se faltar, usa o usuário quando ele for um CNPJ). Precisa estar cadastrado na Braspress.
+- **O acesso à API é da Fibra** (CNPJ 03.989.879/0001-34). A Sol Nascente não tem acesso via API na Braspress, mas as duas empresas compartilham a mesma tabela de fretes (informado pelo usuário em 09/12/2026). Por isso todo pedido, seja Sol Nascente ou Fibra, é cotado com o login da Fibra e o valor vale para os dois, sem aviso.
 - Rede: `api.braspress.com` (e `hml-api.braspress.com`, homologação) precisam estar liberados no Claude. Erro de conexão ou 403 do proxy = domínio não liberado nesta conversa: avisar o usuário.
 - Usuário de API: `03989879000134_PRD` (o login do portal, só o CNPJ, é recusado com 401). Os usuários de API são fornecidos pela filial de atendimento Braspress.
 - **HTTP 401 "Authentication failed"** = usuário/senha de API recusados: avisar o usuário e não repetir.
@@ -20,7 +21,7 @@ Cota frete na Braspress pela API REST oficial (`POST https://api.braspress.com/v
 2. **Peso = papel + embalagem.** Papel: folhas × área da folha (m²) × gramatura (g/m²) ÷ 1000. Conversões: 1 RESMA = 400 folhas, 1 MIL = 1000 folhas; unidade KG = o próprio peso. Gramatura vem do substrato ("SEDA 20grm" → 20). **Papel impresso pesa +1 g/m²** (regra do usuário, 07/12/2026: seda 20 g com impressão → calcular com 21 g); sem impressão, a gramatura do substrato. No pedido do TeamDesk, o item é impresso quando o campo "Cores" está preenchido e não diz "SEM IMPRESSÃO".
 3. **Caixas:** caixa de papelão **51 × 41 × 8 cm**; **1 caixa a cada 500 folhas** de 50x70 (a resma é dobrada uma vez). Folhas menores contam pela área equivalente de 50x70 (ex.: 1000 folhas 30x70 = 600 equivalentes = 2 caixas). Folha maior que 50x70: conta 500 folhas por caixa e avisa para confirmar. Volumes = nº de caixas; a cubagem vai com as medidas da caixa.
 4. **Peso da caixa vazia: 0,35 kg por caixa (estimativa, ainda não confirmada pelo usuário).** Quando o usuário informar o peso real, trocar `CAIXA_PESO_KG` e subir a versão.
-5. **Origem: sempre Itajaí, CEP 88310-640** (a fábrica fica em Itajaí), qualquer que seja o "Faturar por" (Matriz, Filial NH ou Fibra). Novo Hamburgo é só unidade comercial: **nunca cotar a partir de NH**, a não ser que o usuário peça explicitamente (aí usar `cep_origem=bp.CEP_NH`, 93510-205). Pedido da **Fibra** é cotado com o login e a tabela da Sol Nascente (avisar; se a Fibra ganhar login próprio, incluir aqui).
+5. **Origem: sempre Itajaí, CEP 88310-640** (a fábrica fica em Itajaí), qualquer que seja o "Faturar por" (Matriz, Filial NH ou Fibra). Novo Hamburgo é só unidade comercial: **nunca cotar a partir de NH**, a não ser que o usuário peça explicitamente (aí usar `cep_origem=bp.CEP_NH`, 93510-205). Pedidos da Sol Nascente e da Fibra são cotados com o mesmo login (o da Fibra), porque a tabela de fretes é a mesma.
 6. **Tipo de frete:** CIF → `tipoFrete=1`; FOB → `2` (FOB exige o destinatário cadastrado na Braspress). Modal rodoviário (`R`) por padrão; aéreo (`A`) só se pedirem.
 7. Destinatário: CNPJ/CPF do cliente. Sem ele, cota com o CNPJ remetente e a Braspress calcula pelo CEP de destino (avisar).
 8. A cotação vale até 23h59m59s do dia em que foi feita: dizer isso junto com o id da cotação.
@@ -224,9 +225,6 @@ def cotar_pedido(pedido, modal='R', cep_origem=CEP_ITAJAI, **kw):
     itens = td.consultar('Item', COLS_ITEM, filtro=f'[Pedido]="{pedido}"')
     est = estimar([dict(formato=i['Formato'], qtd=i['Qtd'], unid=i['Unid'], substrato=i['Substrato'],
                         impresso=_impresso(i.get('Cores'))) for i in itens])
-    fat = (p.get('Faturar por') or '').strip()
-    if fat.startswith('FIBRA'):
-        est['avisos'].append('pedido faturado pela Fibra: cotado com o login/tabela da Sol Nascente')
     tipo = 2 if (p.get('Tipo de Frete') or '').upper() == 'FOB' else 1
     c = cotar(p['CEP Cliente'], p.get('Total Pedido') or 0, est, cnpj_destinatario=p.get('CNPJ'),
               cep_origem=cep_origem, tipo_frete=tipo, modal=modal, **kw)
