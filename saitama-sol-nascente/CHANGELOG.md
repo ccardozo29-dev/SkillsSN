@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v2.0.0 – 09/12/2026
+- Escopo aberto: o Saitama atende qualquer pedido relacionado ao trabalho (novo "Assunto 5": orçamento pela Tabela de Preços + frete, histórico do cliente, rastreamento, arte/clichê, estoque, documentos FSC/laudos, relatórios, financeiro de clientes, redação e dúvidas técnicas).
+- Limites mantidos: só e-mails internos, só leitura nos sistemas (TeamDesk com bloqueio), sem tabelas de Pessoas, sem enviar a terceiros, sem compromissos em nome da empresa.
+- Fora do escopo passa a ser o que não é trabalho ou o que as regras proíbem; recebe a mensagem "O que o Saitama faz", atualizada.
+
 ## v1.3.0 – 09/12/2026
 - E-mail interno fora do escopo deixa de ficar sem resposta: o Saitama responde com a mensagem "O que o Saitama faz" (lista do que ele está apto a fazer), sem fazer a tarefa. E-mail externo continua ignorado.
 - E-mail com parte dentro e parte fora do escopo: atende a parte de dentro e avisa em uma frase sobre o resto.
