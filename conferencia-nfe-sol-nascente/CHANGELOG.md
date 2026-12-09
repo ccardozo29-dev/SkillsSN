@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.11.0 (09/12/2026)
+- Inscrição estadual: nota × pedido comparadas só pelos dígitos, sem zeros à esquerda. Diferença apenas de um zero à frente ("0258487500" × "258487500") ou de pontuação ("258.487.500") é ignorada (OK, sem atenção).
+
 ## 1.10.0 (09/12/2026)
 - Script do servidor `enviar_nfe_gdrive.ps1` guardado na skill (seção "Envio dos XMLs ao Drive"), com o histórico: v2 (robocopy para o G:, Google Drive para computador) e v3 (rclone pela API do Google Drive, sem depender do G: nem de sessão aberta; compara pelo MD5; janela de 30 dias; linha de log por execução; modo -Teste) e o passo a passo de instalação.
 

@@ -95,7 +95,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - Campo "Nota Fiscal" = nº da NF; "Faturado em" = data de emissão. **Pedido que gerou mais de uma nota:** o campo é numérico, então os números vão juntos separados por um 0 ("21085021086" = NF 21085 e 21086, caso real do pedido 23410): não é erro de digitação; a nota confere se for uma delas (`nfs_do_pedido`). Vazios = ainda não digitados: ℹ️ e `AGUARDANDO NF` até as 18h do próximo dia útil (a nota é reconferida em todo agendamento), ⚠️ depois disso. Número de outra nota: ❌. OC e cotação de frete batem.
 - Pedido de saldo ("Pedido Pai" preenchido ou OC com "SALDO"): ℹ️ com o pedido principal.
 - Emitente: Fibra / Sol Nascente Matriz (Itajaí) / Filial (NH) conforme "Faturar por".
-- Cliente: CNPJ (mesma raiz com final diferente = filial errada, ❌), IE (número de dígitos diferente = cadastro do TeamDesk digitado errado, ⚠️), razão social, CEP e cidade.
+- Cliente: CNPJ (mesma raiz com final diferente = filial errada, ❌), IE (comparada só pelos dígitos: pontuação e zeros à esquerda não contam; número de dígitos diferente = cadastro do TeamDesk digitado errado, ⚠️), razão social, CEP e cidade.
 - Itens: casados por nome/formato (nomes iguais não são exigidos: OC, pedido e nota usam nomes diferentes, mas parecidos). **Descrição** (`comparar_nomes`): **ano** — nota com nome genérico (sem ano) e pedido com ano ("MAEVE 14X80 CM 20GRM" × "MAEVE 2025 14X80") é OK; se a nota traz o ano, o pedido precisa ter o mesmo ano, senão ❌. **Gramatura** só num dos lados é OK; nos dois e diferente: ❌. **Formato** (14X80; ordem não importa) nos dois e diferente: ❌. Fora isso, nomes pouco parecidos (sem ano, gramatura, formato e unidades): ⚠️. quantidade, unidade (UND = UNIDADE, MIL = MILHEIRO, **RES = RESMA**), preço unitário (até R$ 0,01). **1 RESMA = 400 unidades (folhas)** e 1 MILHEIRO = 1000: nota em UN e pedido em RESMA (ou o contrário) é convertida e comparada (ℹ️ mostrando a conversão), sem alerta de unidade, subtotal e NCM. Item a mais ou a menos: ❌ (faturamento parcial: conferir saldo).
 - Totais: produtos, frete (Cobrar Frete SIM = valor do "R$ Frete"; NÃO = zero na nota), total da nota = Total Pedido.
 - **Frete CIF/FOB** (sempre conferido): "Tipo de Frete" do pedido (ou o padrão do cliente) × modalidade da nota. CIF = modFrete 0, FOB = 1; transporte próprio (3/4) é ⚠️; pedido sem tipo é ⚠️; trocado é ❌. Frete cobrado na nota em pedido FOB: ⚠️.
@@ -1076,9 +1076,11 @@ def conferir_pedido(n, dp, c):
         det = '' if st == OK else ('Mesma empresa, outro estabelecimento (filial).' if cnpj_td[:8] == cnpj_nf[:8]
                                    else 'Nota emitida para outro CNPJ.')
         c.add(g, 'CNPJ/CPF', st, cnpj_nf, cnpj_td, det)
+    # IE comparada só pelos dígitos (pontuação ignorada) e sem zeros à esquerda (regra do usuário, 09/12/2026):
+    # "025.848.750-0" × "258487500" é a mesma IE.
     ie_td, ie_nf = dig(p.get('I.E.') or p.get('IE Padrão')), dig(n['dest']['IE'])
     if ie_td or ie_nf:
-        if ie_td == ie_nf:
+        if ie_td.lstrip('0') == ie_nf.lstrip('0'):
             st, det = OK, ''
         elif not ie_td:
             st, det = ATENCAO, 'IE vazia no pedido.'
