@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.7.1 (09/12/2026)
+- Campo "Nota Fiscal" do pedido com mais de uma nota: como o campo é numérico, os números são gravados juntos separados por um 0 ("21085021086" = NF 21085 e 21086, pedido 23410). A conferência lê as notas e aceita qualquer uma delas, sem apontar divergência.
+
 ## 1.7.0 (04/12/2026)
 - Nomes de produto: OC, pedido e nota usam nomes diferentes, mas parecidos. Nota com nome genérico (sem ano) e pedido com ano ("MAEVE 14X80 CM 20GRM" × "MAEVE 2025 14X80") é OK; se a nota traz o ano, o pedido precisa ter o mesmo ano (divergência). Gramatura só num dos lados é OK; nos dois e diferente é divergência. Formato nos dois e diferente é divergência. O casamento dos itens passa a usar o formato.
 - Número de pedido com espaço digitado por engano nas observações ("PEDIDO 23541 23442 23551 2 3491") é lido como 23491 e aparece só como informação (caso real: NF 21088).

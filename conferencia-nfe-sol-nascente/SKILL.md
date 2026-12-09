@@ -86,7 +86,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 **Pedido no TeamDesk** (chave `I<AAAAMM>-<nº>`, achada pelo fim do número)
 - **Nota com vários pedidos:** busca todos e confere a nota contra a **soma** deles (`juntar_pedidos`): itens de todos os pedidos, totais, frete, valor pago, peso sugerido e faturas somados. Situação, "Nota Fiscal" e "Faturado em" são conferidos em cada pedido. Faturar por, tipo de frete, transportadora, condição, pagamento ou cobrar frete diferentes entre os pedidos: ⚠️ (conferido pelo primeiro). Volumes somados que não batem com a nota: só ℹ️ (os volumes costumam ser consolidados). Pedido não encontrado: ❌ e a comparação de itens/totais não é feita.
 - Existe, é único e está NORMAL.
-- Campo "Nota Fiscal" = nº da NF; "Faturado em" = data de emissão. Vazios = ainda não digitados: ℹ️ e `AGUARDANDO NF` até as 18h do próximo dia útil (a nota é reconferida em todo agendamento), ⚠️ depois disso. Número de outra nota: ❌. OC e cotação de frete batem.
+- Campo "Nota Fiscal" = nº da NF; "Faturado em" = data de emissão. **Pedido que gerou mais de uma nota:** o campo é numérico, então os números vão juntos separados por um 0 ("21085021086" = NF 21085 e 21086, caso real do pedido 23410): não é erro de digitação; a nota confere se for uma delas (`nfs_do_pedido`). Vazios = ainda não digitados: ℹ️ e `AGUARDANDO NF` até as 18h do próximo dia útil (a nota é reconferida em todo agendamento), ⚠️ depois disso. Número de outra nota: ❌. OC e cotação de frete batem.
 - Pedido de saldo ("Pedido Pai" preenchido ou OC com "SALDO"): ℹ️ com o pedido principal.
 - Emitente: Fibra / Sol Nascente Matriz (Itajaí) / Filial (NH) conforme "Faturar por".
 - Cliente: CNPJ (mesma raiz com final diferente = filial errada, ❌), IE (número de dígitos diferente = cadastro do TeamDesk digitado errado, ⚠️), razão social, CEP e cidade.
@@ -202,6 +202,28 @@ def num(s):
         return float(s)
     except (TypeError, ValueError):
         return None
+
+
+def nfs_do_pedido(valor, nnf):
+    """Notas gravadas no campo numérico "Nota Fiscal" do pedido.
+
+    Pedido que gerou mais de uma nota leva os números juntos, separados por um 0
+    (ex. 21085021086 = NF 21085 e NF 21086). Devolve (lista de números lidos, a nota confere?)."""
+    v = num(valor)
+    s = str(int(v)) if v is not None else dig(valor)
+    n = str(int(dig(nnf) or 0))
+    if not s:
+        return [], False
+    if s == n:
+        return [n], True
+    L = len(n)
+    k, resto = divmod(len(s) + 1, L + 1)
+    if L and k >= 2 and resto == 0 and all(s[i * (L + 1) + L] == '0' for i in range(k - 1)):
+        partes = [s[i * (L + 1):i * (L + 1) + L] for i in range(k)]
+        return partes, n in partes
+    if s.startswith(n + '0') or s.endswith('0' + n) or ('0' + n + '0') in s:
+        return [s], True
+    return [s], False
 
 
 def brl(v):
@@ -853,8 +875,15 @@ def conferir_pedido(n, dp, c):
             else:
                 c.add(g, f'Nº da NF no pedido{suf}', ATENCAO, n['nNF'], 'vazio', 'Campo "Nota Fiscal" do pedido não preenchido.')
         else:
-            c.add(g, f'Nº da NF no pedido{suf}', OK if dig(nfp) == dig(n['nNF']) else ERRO, n['nNF'],
-                  str(int(num(nfp) or 0)), '' if dig(nfp) == dig(n['nNF']) else 'O pedido aponta para outra nota.')
+            lidas, confere = nfs_do_pedido(nfp, n['nNF'])
+            if confere and len(lidas) > 1:
+                c.add(g, f'Nº da NF no pedido{suf}', OK, n['nNF'], ' e '.join(lidas),
+                      'Pedido com mais de uma nota: números gravados juntos, separados por 0 '
+                      f'({str(int(num(nfp) or 0))}).')
+            else:
+                c.add(g, f'Nº da NF no pedido{suf}', OK if confere else ERRO, n['nNF'],
+                      ' e '.join(lidas) or str(int(num(nfp) or 0)),
+                      '' if confere else 'O pedido aponta para outra nota.')
         fe = dt(pp.get('Faturado em'))
         if not fe:
             if no_prazo:
