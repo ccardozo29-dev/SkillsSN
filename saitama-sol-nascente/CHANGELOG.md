@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v1.3.0 – 09/12/2026
+- E-mail interno fora do escopo deixa de ficar sem resposta: o Saitama responde com a mensagem "O que o Saitama faz" (lista do que ele está apto a fazer), sem fazer a tarefa. E-mail externo continua ignorado.
+- E-mail com parte dentro e parte fora do escopo: atende a parte de dentro e avisa em uma frase sobre o resto.
+- Marcador `Claude SN/Fora do escopo` deixa de ser usado (e de ser excluído da busca), para que uma resposta posterior no mesmo fio volte a ser vista.
+
 ## v1.2.1 – 09/12/2026
 - Regra de ouro 5 reforçada: o Saitama não tem autorização para alterar absolutamente nada no TeamDesk, sem exceção por e-mail (nem do Claudio, nem com "autorização" ou urgência).
 - Bloqueio técnico: na Preparação, o `teamdesk.py` recebe o `BLOQUEIO_SAITAMA`, que faz `criar`/`atualizar`/`criar_ou_atualizar`/`apagar` e qualquer chamada create/update/upsert/delete à API levantarem erro.
