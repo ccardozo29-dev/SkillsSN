@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v1.2.0 – 09/12/2026
+- Pedido para enviar nota fiscal: o Saitama responde com a DANFE em PDF anexada, gerada do XML autorizado (novo `danfe.py`, biblioteca `brazilfiscalreport`, layout aprovado pelo usuário na NF 21098). O XML só vai se for pedido explicitamente. Antes, enviar DANFE/XML era fora do escopo.
+
 ## v1.1.0 – 07/12/2026
 - Toda resposta leva cópia (cc) para saitama@solnascentepapeis.com.br, para o "Responder a todos" voltar ao marcador `Claude SN`.
 - Aviso fixo no começo de toda resposta: "Para responder ao Saitama, use "Responder a todos" ou escreva para saitama@solnascentepapeis.com.br."; assinatura passa a trazer o endereço do Saitama.

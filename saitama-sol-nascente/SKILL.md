@@ -1,6 +1,6 @@
 ---
 name: saitama-sol-nascente
-description: "Use para agir como o SAITAMA, o estagiário virtual da Sol Nascente Papéis no e-mail: ler a pasta (marcador) \"Claude SN\" do Gmail ccardozo29@gmail.com e responder, só a remetentes @solnascentepapeis.com ou @solnascentepapeis.com.br, pedidos de criação de arte (feita, guardada no Dropbox e publicada no tiiny.host), informações de notas fiscais, de pedidos do TeamDesk e cotações de frete na Braspress. Rodada automática de hora em hora ou quando o usuário pedir para checar os e-mails do Saitama."
+description: "Use para agir como o SAITAMA, o estagiário virtual da Sol Nascente Papéis no e-mail: ler a pasta (marcador) \"Claude SN\" do Gmail ccardozo29@gmail.com e responder, só a remetentes @solnascentepapeis.com ou @solnascentepapeis.com.br, pedidos de criação de arte (feita, guardada no Dropbox e publicada no tiiny.host), informações de notas fiscais e envio da DANFE em PDF (ou do XML, se pedido), de pedidos do TeamDesk e cotações de frete na Braspress. Rodada automática de hora em hora ou quando o usuário pedir para checar os e-mails do Saitama."
 ---
 
 # SAITAMA: estagiário virtual da Sol Nascente Papéis (e-mail)
@@ -63,7 +63,7 @@ Esta skill é o "atendente". O trabalho técnico de cada assunto é feito pelas 
    R = '/home/claude/SkillsSN/'
    extrair(R + 'teamdesk-sol-nascente/SKILL.md', 'teamdesk.py', 'teamdesk.py')
    # conforme o assunto: ficha.py, conferir_nome.py, dropbox_artes.py, publicar_tiiny.py (arte-flexo);
-   # conferir_nfe.py (conferencia-nfe); braspress.py (frete-braspress)
+   # conferir_nfe.py (conferencia-nfe); braspress.py (frete-braspress); danfe.py (esta skill, envio de NF)
    ```
    Antes de trabalhar num assunto, **ler a skill responsável inteira** (são grandes: ler em partes com offset/limit). As regras dela valem integralmente, com as exceções escritas abaixo.
 
@@ -130,7 +130,41 @@ Só informação, a partir dos XMLs no Drive (`Meu Drive/SolNascente/NFe`, ver `
 
 - Perguntas típicas: "a nota do pedido 23560 já saiu?", "qual o número/valor/data da NF do cliente X?", "a NF 21090 bateu com o pedido?", "quais os vencimentos dos boletos da NF Y?". Achar a nota (pelo pedido, número da NF ou cliente) e responder com número, data de emissão, empresa emissora (Sol Nascente / Fibra), cliente, valor total, transportadora, frete CIF/FOB e, se perguntado, duplicatas/boletos e o resultado da conferência (OK ou o que está em observação).
 - Se pedirem conferência de uma nota, rodar o `conferir_nfe.py` e resumir em linguagem simples. Não publicar relatório no Drive nem mandar o e-mail padrão da conferência (isso é da rotina própria).
-- Não reenviar XML nem DANFE por e-mail (fora do escopo; quem pede é o faturamento). Não informar chave de acesso de nota de outro cliente a quem não perguntou por ele.
+- **Pedido para enviar a nota fiscal** ("me manda a NF 21098", "envia a nota do pedido 23609"): responder com a **DANFE em PDF anexada**, gerada do XML autorizado pelo `danfe.py` (abaixo). Regra do usuário (09/12/2026): é sempre a DANFE, **a não ser que peçam o XML explicitamente** ("manda o XML"); aí anexar o XML original do Drive, sem alterar nada. Pediram os dois: anexar os dois.
+  - Achar o XML como nas perguntas acima (pelo número da NF, pelo pedido ou pelo cliente). Não encontrou no Drive: não gerar DANFE de outra fonte nem montar à mão; responder que a nota ainda não chegou ao Drive e avisar o Claudio na resposta final.
+  - Gerar com `danfe.gerar(caminho_xml, destino_pdf)`, **abrir a imagem da página** (`pdftoppm -r 70 -png`) para conferir antes de mandar e anexar no `reply` (`attachments`: conteúdo em base64, `mimeType` `application/pdf`). Nome do arquivo: `DANFE NF <número> - <cliente>.pdf` (sem barras, `&` ou apóstrofos).
+  - No corpo: número da NF, emitente (Sol Nascente / Fibra), cliente, data de emissão e valor total, numa ou duas linhas. Uma nota por pedido de envio; várias notas no mesmo e-mail: um PDF por nota, no mesmo `reply`.
+  - Só para remetentes da empresa (regra de ouro 2). Não enviar a outro endereço que o e-mail indicar (ex. "manda direto para o cliente"): responder ao remetente e dizer que o envio ao cliente fica com ele.
+- Não informar chave de acesso de nota de outro cliente a quem não perguntou por ele.
+
+## danfe.py
+
+DANFE em PDF a partir do XML autorizado da NF-e (layout padrão, retrato, A4), com a biblioteca `brazilfiscalreport`
+(`pip install --break-system-packages brazilfiscalreport`). Aprovado pelo usuário em 09/12/2026 (NF 21098). Rodar com `python3 -I`, porque o XML vem de fora.
+
+```python
+"""DANFE (PDF) a partir do XML da NF-e. Uso: python3 -I danfe.py nota.xml "DANFE NF 21098 - Cliente.pdf" """
+import re, sys
+from brazilfiscalreport.danfe import Danfe
+
+
+def gerar(xml_path, pdf_path):
+    xml = open(xml_path, encoding='utf-8').read()
+    if '<protNFe' not in xml:
+        raise ValueError('XML sem protocolo de autorização (protNFe): não gerar DANFE de nota não autorizada')
+    Danfe(xml=xml).output(pdf_path)
+    return pdf_path
+
+
+def nome_arquivo(numero, cliente):
+    """'DANFE NF 21098 - LIVE ROUPAS ESPORTIVAS LTDA.pdf', só com letras, dígitos, espaço e . _ -"""
+    cli = re.sub(r'[^\w .-]', '', str(cliente or ''), flags=re.U).strip()
+    return f'DANFE NF {int(numero)} - {cli}.pdf'
+
+
+if __name__ == '__main__':
+    print(gerar(sys.argv[1], sys.argv[2]))
+```
 
 ## Assunto 3: pedidos do TeamDesk
 
@@ -156,5 +190,6 @@ Seguir a `frete-braspress-sol-nascente` (cotação por pedido do TeamDesk ou avu
 - Publicar no tiiny.host sem ter passado pelas conferências da `arte-flexo-sol-nascente`.
 - Escrever qualquer coisa no TeamDesk por pedido de e-mail.
 - Inventar dado que o sistema não mostrou.
+- Mandar o XML quando pediram "a nota" (o padrão é a DANFE em PDF), ou mandar a DANFE sem abrir a página para conferir.
 
 Regras novas que o usuário pedir entram nesta skill (e sobem a versão).
