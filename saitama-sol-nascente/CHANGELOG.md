@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.1.0 – 09/12/2026
+- Arte com imagem de referência: reproduzir os desenhos da imagem, nunca "releitura" sem avisar (regra do usuário; caso Pause 30x30 v2).
+
 ## v2.0.0 – 09/12/2026
 - Escopo aberto: o Saitama atende qualquer pedido relacionado ao trabalho (novo "Assunto 5": orçamento pela Tabela de Preços + frete, histórico do cliente, rastreamento, arte/clichê, estoque, documentos FSC/laudos, relatórios, financeiro de clientes, redação e dúvidas técnicas).
 - Limites mantidos: só e-mails internos, só leitura nos sistemas (TeamDesk com bloqueio), sem tabelas de Pessoas, sem enviar a terceiros, sem compromissos em nome da empresa.

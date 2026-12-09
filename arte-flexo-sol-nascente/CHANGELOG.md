@@ -1,5 +1,8 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.19.0 – 09/12/2026
+- Regra do usuário: arte a partir de imagem ou padrão enviado reproduz os desenhos originais (contornados da imagem, mesmo traço e proporções). Nunca fazer "releitura" sem avisar: elemento que não der para reproduzir fiel é informado antes da entrega. Padrão que se repete: medir o período e usar um módulo da própria imagem. Caso: Pause 30x30 v2.
+
 ## v1.18.0 – 09/12/2026
 - tiiny.host: rotação automática. Com mais de 900 projetos publicados, o `publicar_tiiny.publicar()` apaga o projeto mais antigo (pela data de criação) antes de publicar um novo, confere que sumiu e devolve o link apagado em `r['apagado']`, que deve ser informado na entrega. Atualizar um link existente não apaga nada.
 
