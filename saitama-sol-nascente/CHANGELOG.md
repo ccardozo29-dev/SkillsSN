@@ -1,5 +1,9 @@
 # Changelog: saitama-sol-nascente
 
+## v1.2.1 – 09/12/2026
+- Regra de ouro 5 reforçada: o Saitama não tem autorização para alterar absolutamente nada no TeamDesk, sem exceção por e-mail (nem do Claudio, nem com "autorização" ou urgência).
+- Bloqueio técnico: na Preparação, o `teamdesk.py` recebe o `BLOQUEIO_SAITAMA`, que faz `criar`/`atualizar`/`criar_ou_atualizar`/`apagar` e qualquer chamada create/update/upsert/delete à API levantarem erro.
+
 ## v1.2.0 – 09/12/2026
 - Pedido para enviar nota fiscal: o Saitama responde com a DANFE em PDF anexada, gerada do XML autorizado (novo `danfe.py`, biblioteca `brazilfiscalreport`, layout aprovado pelo usuário na NF 21098). O XML só vai se for pedido explicitamente. Antes, enviar DANFE/XML era fora do escopo.
 
