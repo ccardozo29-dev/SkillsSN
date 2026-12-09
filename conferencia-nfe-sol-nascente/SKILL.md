@@ -32,9 +32,11 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
 
 ## Rotina de varredura (tarefa agendada ou "confira as notas novas")
 
-1. **Notas no Drive:** `search_files` com
-   `'1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO' in ancestors and title contains '.xml' and modifiedTime > '<hoje − 10 dias>T00:00:00Z'`
-   (`excludeContentSnippets: true`). A busca devolve poucas linhas por página: siga o `nextPageToken` até acabar.
+1. **Notas no Drive** (as duas buscas, sempre, e junte os resultados sem repetir):
+   a. **Pasta a pasta (principal):** liste as pastas das empresas com `parentId = '1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO' and mimeType = 'application/vnd.google-apps.folder'` (FIBRA, SOLMTZ, SOLFILIAL...; ignore `Conferencias`). Em cada uma, ache as pastas do mês atual e, até o dia 10, também do mês anterior (`parentId = '<pasta da empresa>' and title = 'AAAAMM'`). Liste cada pasta de mês com `parentId = '<pasta do mês>' and title contains '.xml' and modifiedTime > '<hoje − 10 dias>T00:00:00Z'`.
+   b. **Árvore inteira (conferência):** `'1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO' in ancestors and title contains '.xml' and modifiedTime > '<hoje − 10 dias>T00:00:00Z'`.
+   Motivo: em 09/12/2026 a busca por `ancestors` parou de devolver os XMLs novos (13 notas de 07 a 09/12 ficaram de fora por dias), enquanto a busca por `parentId` achava todos. Use `excludeContentSnippets: true` e siga o `nextPageToken` até acabar em todas as buscas (elas devolvem poucas linhas por página).
+   **Conferência de lacunas:** a numeração de cada empresa é sequencial. Se faltar um número entre a menor e a maior nota encontradas, ou se o TeamDesk tiver pedido com "Nota Fiscal" maior que a última nota do Drive, procure esse XML pelo título (`title contains '<chave parcial>'` ou pela pasta do mês) antes de concluir; se não estiver no Drive, avise na resposta (o script de cópia do servidor pode ter falhado).
 2. **Já conferidas:** `search_files` com `parentId = '1TPXqrmkADHr0QPLDVVn1ICXrweGSqqwq' and modifiedTime > '<hoje − 15 dias>T00:00:00Z'`, todas as páginas. Junte as chaves (44 dígitos) dos títulos.
 3. **Novas** = XMLs cuja chave (44 dígitos do título) não está entre as conferidas.
    **A reconferir** = (a) notas cujo relatório mais novo tem `AGUARDANDO NF` no título: reconferidas **em todo agendamento**; (b) notas cujo relatório mais novo tem `AGUARDANDO FATURAS` e cujo prazo já passou: 18h (Brasília) do próximo dia útil depois da data do título (`prazo_faturas(data)` no script; sábado e domingo não contam, feriados não são considerados). Entram no lote junto com as novas.
@@ -95,7 +97,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - **Frete CIF/FOB** (sempre conferido): "Tipo de Frete" do pedido (ou o padrão do cliente) × modalidade da nota. CIF = modFrete 0, FOB = 1; transporte próprio (3/4) é ⚠️; pedido sem tipo é ⚠️; trocado é ❌. Frete cobrado na nota em pedido FOB: ⚠️.
 - **Transportadora** (sempre conferida): "Transportadora" do pedido (ou a padrão do cliente) × transportadora da nota, por nome (aceita abreviação: "BRASPRESS" = "BRASPRESS TRANSP URGENTES LTDA"). Diferente: ❌. Pedido com transportadora e nota sem: ❌.
   - **Apelidos** (tabela `TRANSPORTADORA_APELIDOS`): **"CIF NH" = "BATISTENSE" = SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA** (Batistense é o nome fantasia da Souza & Clemes; CIF NH é a rota CIF até Novo Hamburgo feita por ela). Apelidos novos que o usuário informar entram nessa tabela.
-  - Retirada pelo cliente só quando o próprio campo Transportadora diz isso ("O PRÓPRIO", "RETIRA"), ou quando ele está vazio e "Coleta por" é "O PRÓPRIO": aí nota sem transportadora é OK. "Coleta por: O PRÓPRIO" junto com uma transportadora (ex. "CIF NH") **não** é retirada. "Coleta por" com outra transportadora (ex. "LS CARGAS") aparece como ℹ️ (coleta / redespacho).
+  - Retirada pelo cliente só quando o próprio campo Transportadora diz isso ("O PRÓPRIO", "RETIRA"), ou quando ele está vazio e "Coleta por" é "O PRÓPRIO": aí nota sem transportadora é OK Nota com "O PRÓPRIO" no lugar da transportadora também é OK (caso real: NF 7122). "Coleta por: O PRÓPRIO" junto com uma transportadora (ex. "CIF NH") **não** é retirada. "Coleta por" com outra transportadora (ex. "LS CARGAS") aparece como ℹ️ (coleta / redespacho).
 - Volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
 - **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. **Faturas ainda não lançadas** (nenhuma fatura no pedido e o prazo ainda não passou: 18h do próximo dia útil após a emissão): ℹ️ "aguardando faturas", sem ❌; o relatório recebe `AGUARDANDO FATURAS` no nome e a nota é reconferida depois do prazo, quando a falta vira ❌. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). **Banco emissor de cada boleto** (campo Emissor da fatura) conforme o "Faturar por" do pedido: FIBRA → `BB - FIBRA`; SOL NASCENTE (matriz ou filial) → `BB - MATRIZ`. Qualquer outro emissor é ❌ (o dinheiro cairia na conta da outra empresa). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
 
@@ -1048,9 +1050,11 @@ def conferir_pedido(n, dp, c):
               f'{tr_txt}{fonte_tr} = {TRANSPORTADORA_APELIDOS[next(k for k in TRANSPORTADORA_APELIDOS if norm(k) == tr_td)][0]}',
               '' if bate else 'Nota emitida com transportadora diferente da do pedido.')
     elif retira:
-        c.add(g, 'Transportadora', OK if not tr_nf or mf in ('1', '4', '9') else ATENCAO,
+        # nota com "O PRÓPRIO" (ou outra palavra de retirada) como transportadora também é retirada: OK
+        ok_ret = not tr_nf or tr_nf in RETIRADA or mf in ('1', '4', '9')
+        c.add(g, 'Transportadora', OK if ok_ret else ATENCAO,
               n['transp']['xNome'] or 'não informada', f'{tr_txt or p.get("Coleta por")}{fonte_tr}',
-              '' if not tr_nf else 'Pedido indica retirada pelo cliente.')
+              '' if ok_ret else 'Pedido indica retirada pelo cliente.')
     elif not tr_td:
         c.add(g, 'Transportadora', ATENCAO, n['transp']['xNome'] or 'não informada', 'vazia no pedido')
     elif not tr_nf:
