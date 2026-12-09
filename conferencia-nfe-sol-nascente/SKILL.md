@@ -9,7 +9,7 @@ Confere cada nota fiscal transmitida pelo Campus contra o pedido correspondente 
 
 ## De onde vêm as notas
 
-O servidor de emissão (10.1.1.251) copia a cada 15 min os XMLs transmitidos pelo Campus para o Google Drive (script `enviar_nfe_gdrive.ps1`, Agendador de Tarefas):
+O servidor de emissão (10.1.1.251) envia a cada 15 min os XMLs transmitidos pelo Campus para o Google Drive (script `enviar_nfe_gdrive.ps1`, Agendador de Tarefas; versão e instalação na seção **Envio dos XMLs ao Drive (servidor)** mais abaixo):
 
 ```
 Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
@@ -106,6 +106,153 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
 - **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. **Faturas ainda não lançadas** (nenhuma fatura no pedido e o prazo ainda não passou: 18h do próximo dia útil após a emissão): ℹ️ "aguardando faturas", sem ❌; o relatório recebe `AGUARDANDO FATURAS` no nome e a nota é reconferida depois do prazo, quando a falta vira ❌. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). **Banco emissor de cada boleto** (campo Emissor da fatura) conforme o "Faturar por" do pedido: FIBRA → `BB - FIBRA`; SOL NASCENTE (matriz ou filial) → `BB - MATRIZ`. Qualquer outro emissor é ❌ (o dinheiro cairia na conta da outra empresa). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
 
 Regras novas que o usuário pedir entram no script e nesta lista (e sobem a versão).
+
+## Envio dos XMLs ao Drive (servidor)
+
+Script `enviar_nfe_gdrive.ps1` do servidor de emissão (10.1.1.251), guardado aqui para referência (pedido do usuário, 09/12/2026). Não tem credencial: a autorização do Google fica só no `rclone.conf` do servidor, que **nunca** vem para este repositório (é público).
+
+**Histórico**
+- v2 (até 12/2026): `robocopy` para `G:\Meu Drive\SolNascente\NFe`, e o Google Drive para computador subia os arquivos. Já recuperava paradas (o robocopy compara origem × destino desde `$APartirDe` = 20261201), mas dependia do `G:`, ou seja, do Google Drive aberto numa sessão de usuário logada; falhas só iam para o log do servidor; cópia interrompida podia ficar pela metade para sempre (`/XO /XN`).
+- v3 (09/12/2026): `rclone copy` direto pela API do Google Drive. Não depende de `G:` nem de sessão aberta; compara pelo MD5 (reenvia arquivo diferente ou incompleto); janela móvel de `$JanelaDias` (30) dias; uma linha no log por execução (`ok FIBRA=2 SOLMTZ=0 ...`); uma execução por vez (mutex); `-Teste` simula sem enviar (`--dry-run`).
+
+**Instalação da v3 (uma vez, no servidor)**
+1. rclone: `C:\Backup\rclone\rclone.exe` (baixado de rclone.org/downloads, Windows Intel/AMD 64 bit).
+2. Projeto próprio no Google Cloud (console.cloud.google.com), logado com ccardozo29@gmail.com: criar projeto `SolNascente-rclone`; em *APIs e serviços > Biblioteca*, ativar **Google Drive API**; em *Google Auth Platform* (tela de consentimento OAuth): tipo **Externo**, nome do app, e-mails; em *Público-alvo*, **Publicar app** (status "Em produção": no modo "Teste" a autorização vence a cada 7 dias); em *Clientes*, criar **ID do cliente OAuth** do tipo **App para computador** e copiar o ID e a chave secreta.
+3. Remoto do rclone (no PowerShell do servidor, com navegador):
+   `C:\Backup\rclone\rclone.exe config --config C:\Backup\rclone\rclone.conf` → `n` (novo) → nome `gdrive` → tipo `drive` → `client_id` e `client_secret` do passo 2 → scope `1` (drive, acesso total: o `drive.file` não enxerga as pastas já existentes e criaria pastas duplicadas) → `service_account_file` vazio → configuração avançada `n` → auto config `y` (abre o navegador: entrar com ccardozo29@gmail.com; no aviso "O Google não verificou este app", *Avançado > Acessar*) → shared drive `n` → `y`.
+   Proteger a pasta `C:\Backup\rclone` (o `rclone.conf` tem o token): só administradores e o usuário da tarefa.
+4. Conferir o acesso: `C:\Backup\rclone\rclone.exe --config C:\Backup\rclone\rclone.conf lsd gdrive:SolNascente/NFe` deve listar FIBRA, SOLMTZ e SOLFILIAL.
+5. Teste sem enviar: `powershell -NoProfile -ExecutionPolicy Bypass -File <pasta do script>\enviar_nfe_gdrive.ps1 -Teste`. Como as notas já estão no Drive, o esperado é `teste ok FIBRA=0 SOLMTZ=0 ...` (ou só as notas das últimas horas). Se listar notas antigas que já estão no Drive, **parar**: o envio criaria duplicadas (o Drive aceita dois arquivos com o mesmo nome).
+6. Trocar o script (guardar o v2 como `enviar_nfe_gdrive_v2.ps1`) e, no Agendador de Tarefas: **Executar estando o usuário conectado ou não**; ação `powershell.exe` com argumentos `-NoProfile -ExecutionPolicy Bypass -File "<pasta>\enviar_nfe_gdrive.ps1"`; usuário com acesso a `C:\CAMPUS` e `C:\Backup\rclone`.
+7. Depois da troca, nenhum outro processo pode gravar XML em `G:\Meu Drive\SolNascente\NFe` (duplicaria). O Google Drive para computador pode continuar instalado.
+
+Códigos de saída: 0 ok · 1 falha do rclone (detalhe no log) · 2 rclone ou `rclone.conf` não encontrado · 3 nenhuma empresa no Campus. Log: `<pasta do script>\log\envio_AAAAMM.log`.
+
+```powershell
+<#
+  enviar_nfe_gdrive.ps1  -  Sol Nascente Papeis  (v3 - rclone / API do Google Drive)
+  Envia os XMLs de NF-e transmitidos pelo Campus direto para o Google Drive,
+  pela API (rclone), sem depender do Google Drive para computador nem do G:.
+  O Claude confere as notas a partir de la.
+
+  Origem : C:\CAMPUS\FIREBIRD\<EMPRESA>\nfe\lotes\transmitidos\AAAAMM\*.xml
+           (toda pasta de empresa do Campus que tiver nfe\lotes\transmitidos)
+  Destino: Meu Drive\SolNascente\NFe\<EMPRESA>\AAAAMM\*.xml  (remoto "gdrive:")
+
+  - So copia (sem regra de negocio; a conferencia fica na skill do Claude).
+  - A cada execucao compara os ultimos $JanelaDias dias do Campus com o Drive e
+    envia o que falta ou esta diferente (compara pelo MD5): se o servidor ficar
+    parado alguns dias, a proxima execucao recupera tudo, e um arquivo que subiu
+    pela metade e reenviado.
+  - Nunca apaga nada, nem no Campus nem no Drive.
+  - Teste sem enviar nada:  powershell -File enviar_nfe_gdrive.ps1 -Teste
+#>
+param([switch]$Teste)
+
+# ======================= CONFIGURACAO =======================
+
+# rclone e o arquivo de configuracao dele (com a autorizacao do Google)
+$Rclone     = 'C:\Backup\rclone\rclone.exe'
+$RcloneConf = 'C:\Backup\rclone\rclone.conf'
+
+# Pasta de destino no Google Drive (remoto "gdrive" criado no rclone config)
+$Destino    = 'gdrive:SolNascente/NFe'
+
+# Raiz das empresas do Campus: cada subpasta com nfe\lotes\transmitidos e uma empresa
+$CampusRaiz = 'C:\CAMPUS\FIREBIRD'
+
+# Empresas a ignorar (nome da pasta do Campus). Ex.: $Ignorar = @('TESTE')
+$Ignorar    = @()
+
+# Quantos dias para tras conferir a cada execucao (recupera paradas de ate esse tempo)
+$JanelaDias = 30
+
+# ============================================================
+
+$Base   = $PSScriptRoot
+$LogDir = Join-Path $Base 'log'
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+$Log    = Join-Path $LogDir ('envio_{0:yyyyMM}.log' -f (Get-Date))
+
+function Write-Log([string]$msg) {
+    $linha = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $msg
+    Add-Content -Path $Log -Value $linha -Encoding UTF8
+    Write-Host $linha
+}
+
+# Uma execucao por vez (se a anterior ainda estiver rodando, esta sai sem fazer nada)
+$mutex = New-Object System.Threading.Mutex($false, 'Global\SolNascente_enviar_nfe_gdrive')
+if (-not $mutex.WaitOne(0)) {
+    Write-Log 'aviso  execucao anterior ainda em andamento; esta foi ignorada'
+    exit 0
+}
+
+try {
+    if (-not (Test-Path $Rclone))     { Write-Log "ERRO  rclone nao encontrado: $Rclone"; exit 2 }
+    if (-not (Test-Path $RcloneConf)) { Write-Log "ERRO  configuracao do rclone nao encontrada: $RcloneConf"; exit 2 }
+
+    # Descobre as empresas: C:\CAMPUS\FIREBIRD\<EMPRESA>\nfe\lotes\transmitidos
+    $Empresas = [ordered]@{}
+    Get-ChildItem -Path $CampusRaiz -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+        $pasta = Join-Path $_.FullName 'nfe\lotes\transmitidos'
+        if ((Test-Path $pasta) -and ($Ignorar -notcontains $_.Name)) {
+            $Empresas[$_.Name] = $pasta
+        }
+    }
+    if ($Empresas.Count -eq 0) {
+        Write-Log "ERRO  Nenhuma pasta nfe\lotes\transmitidos encontrada em $CampusRaiz"
+        exit 3
+    }
+
+    $falhou = $false
+    $resumo = @()
+
+    foreach ($emp in $Empresas.Keys) {
+        $origem = $Empresas[$emp]
+        $alvo   = "$Destino/$emp"
+
+        # copy        = so envia; nunca apaga no destino
+        # --checksum  = compara pelo MD5 (arquivo pela metade ou diferente e reenviado)
+        # --max-age   = so arquivos dos ultimos $JanelaDias dias
+        # --min-age 2m = ignora arquivo que o Campus ainda pode estar gravando
+        $rcArgs = @('copy', $origem, $alvo,
+                  '--config', $RcloneConf,
+                  '--include', '*.xml',
+                  '--max-age', "$($JanelaDias)d",
+                  '--min-age', '2m',
+                  '--checksum',
+                  '--retries', '3', '--low-level-retries', '10',
+                  '--log-level', 'INFO', '--stats', '0')
+        if ($Teste) { $rcArgs += '--dry-run' }
+
+        $saida  = & $Rclone @rcArgs 2>&1 | ForEach-Object { "$_" }
+        $codigo = $LASTEXITCODE
+
+        $enviados = @($saida | Where-Object { $_ -match ': (Copied|Skipped copy)' })
+        foreach ($l in $enviados) {
+            $arq = ($l -replace '^.*?(INFO|NOTICE)\s*:\s*', '')
+            Write-Log ("{0}  {1}  {2}" -f ($(if ($Teste) { 'teste' } else { 'enviado' }), $emp, $arq))
+        }
+        foreach ($l in @($saida | Where-Object { ($_ -match 'ERROR|NOTICE') -and ($_ -notmatch 'Skipped copy') })) {
+            Write-Log "      $emp  $l"
+        }
+        if ($codigo -ne 0) {
+            Write-Log "ERRO  rclone $emp terminou com codigo $codigo"
+            $falhou = $true
+        }
+        $resumo += ('{0}={1}' -f $emp, $enviados.Count)
+    }
+
+    # Uma linha por execucao, mesmo sem nota nova: mostra no log que o script rodou
+    Write-Log ('{0}  {1}' -f ($(if ($falhou) { 'FALHA' } elseif ($Teste) { 'teste ok' } else { 'ok' }), ($resumo -join '  ')))
+
+    if ($falhou) { exit 1 } else { exit 0 }
+}
+finally {
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+}
+```
 
 ## conferir_nfe.py
 ```python
