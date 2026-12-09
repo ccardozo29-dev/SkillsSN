@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.9.0 (09/12/2026)
+- Nota pedida em PDF: DANFE gerada do XML do Drive com o `danfe.py` (skill saitama) e a biblioteca `brazilfiscalreport`, que passa a ser instalada por padrão junto com `requests` e `pdfplumber`.
+
 ## 1.8.0 (09/12/2026)
 - Busca das notas no Drive: além da busca pela árvore inteira (`ancestors`), a rotina lista as pastas de cada empresa e do mês (atual e, até o dia 10, o anterior) por `parentId`, e junta os resultados. Em 09/12/2026 a busca por `ancestors` deixou de mostrar os XMLs novos e 13 notas (Fibra 7115 a 7124, Matriz 21099 a 21101) ficaram dias sem conferência.
 - Conferência de lacunas: a numeração de cada empresa é sequencial; número faltando, ou pedido no TeamDesk com nota maior que a última do Drive, é procurado antes de concluir e, se não estiver no Drive, é avisado (falha do script de cópia do servidor).

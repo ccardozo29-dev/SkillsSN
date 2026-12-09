@@ -7,6 +7,14 @@ description: Use para consultar ou alterar o TeamDesk da Sol Nascente Papéis (b
 
 O TeamDesk é o sistema de gestão da Sol Nascente (pedidos, clientes, produção, estoque, compras, financeiro e RH). Banco **72265**. Acesso pela API REST v2 com o script `teamdesk.py` (abaixo).
 
+## Ambiente padrão (todas as sessões da Sol Nascente)
+Regra do usuário (09/12/2026): as bibliotecas abaixo ficam instaladas por padrão em todo trabalho da Sol Nascente. No começo da sessão, antes do primeiro script:
+```bash
+pip install --break-system-packages -q requests pdfplumber brazilfiscalreport
+```
+- `requests`: API do TeamDesk, Braspress e demais. `pdfplumber`: leitura de OC e outros PDFs.
+- `brazilfiscalreport`: **DANFE em PDF** a partir do XML autorizado da NF-e (script `danfe.py` da skill `saitama-sol-nascente`). Pedido da nota "em PDF" = DANFE gerada do XML do Drive (`Meu Drive/SolNascente/NFe`), nunca montada à mão.
+
 ## Credenciais e rede
 - `TEAMDESK_TOKEN` (e `TEAMDESK_DB=72265`) no documento privado do Projeto `claude/credenciais.md` (ler com `project_read`), carregados nas variáveis de ambiente. Nunca gravar o token em arquivo da skill nem do repositório (o SkillsSN é público), nem repetir na resposta.
 - Rede: `www.teamdesk.net` liberado pelo usuário (23/11/2026). Erro 403 no CONNECT = liberação não vale nesta conversa: avisar.

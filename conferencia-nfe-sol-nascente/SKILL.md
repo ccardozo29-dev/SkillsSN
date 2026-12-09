@@ -28,7 +28,7 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
 ## Preparação
 
 1. **TeamDesk:** salve o bloco `teamdesk.py` da skill `teamdesk-sol-nascente` no diretório de trabalho (se a skill não estiver disponível, pegue-o no repositório público `https://github.com/ccardozo29-dev/SkillsSN`, arquivo `teamdesk-sol-nascente/SKILL.md`). `TEAMDESK_TOKEN` está no documento privado do Projeto `claude/credenciais.md` (`project_read`) ou no prompt da tarefa agendada. Carregue em variável de ambiente; nunca grave o token em arquivo nem o repita na resposta.
-2. Salve o bloco `conferir_nfe.py` (no fim desta skill) no mesmo diretório. Dependência: `requests`.
+2. Salve o bloco `conferir_nfe.py` (no fim desta skill) no mesmo diretório. Dependências (padrão em toda sessão da Sol Nascente): `pip install --break-system-packages -q requests pdfplumber brazilfiscalreport`.
 
 ## Rotina de varredura (tarefa agendada ou "confira as notas novas")
 
@@ -54,6 +54,10 @@ Meu Drive/SolNascente/NFe/                 id 1NiCVjfZoy5n89VOdgSTCalnqvEXg2SXO
 9. **Resposta final** (é o que o usuário recebe da tarefa): uma linha por nota com ✅/⚠️/❌, NF, cliente, pedido(s) e o problema em poucas palavras (nota aguardando faturas: diga até quando); depois o detalhe só das divergências e atenções. Sem JSON e sem as linhas ✅.
 
 Falha de acesso (TeamDesk fora, token inválido, Drive indisponível): não publique relatório das notas afetadas (assim elas voltam na próxima hora) e diga na resposta o que falhou.
+
+## Nota em PDF (DANFE)
+
+Pedido da nota "em PDF" ("me envia a NF da Tex Cotton em PDF"): ache o XML no Drive (pasta da empresa e do mês, por número da NF, cliente ou pedido; o TeamDesk diz qual NF saiu para o cliente), gere a DANFE com o `danfe.py` da skill `saitama-sol-nascente` (`brazilfiscalreport`, só XML com `protNFe`), abra a imagem da página (`pdftoppm -r 60 -png`) para conferir e envie o PDF (`DANFE NF <nº> - <cliente>.pdf`). XML não encontrado: não montar DANFE de outra fonte. Caso real: NF 21099 (Tex Cotton), 09/12/2026.
 
 ## Conferência de um XML avulso (usuário anexou a nota)
 
