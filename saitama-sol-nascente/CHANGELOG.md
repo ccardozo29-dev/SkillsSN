@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.5.0 – 10/12/2026
+- Arte: mesmo desenho em formato/clichê novo de arte que já tem clichê = arte nova com o ano (caso JULIANA INGLES 2026). Ano corrente mesmo em dezembro. "Ajusta essa arte" com link de arte antiga não dispensa a conferência do nome; só a arte criada pelo Saitama no mesmo fio dispensa. Como na `arte-flexo-sol-nascente` v1.23.0.
+
 ## v2.4.0 – 10/12/2026
 - Arte em branco sobre papel branco/natural: fundo cinza claro só de simulação, como na `arte-flexo-sol-nascente` v1.22.0 (regra do usuário; caso Juliana Ingles 60x120 v3).
 

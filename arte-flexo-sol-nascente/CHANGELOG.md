@@ -1,5 +1,10 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.23.0 – 10/12/2026
+- Regra do usuário: mesmo desenho em formato ou clichê novo, de uma arte que já tem clichê cadastrado, é arte nova com o nome do cliente + ano (não manter o nome antigo, para não duplicar o nome no cadastro de clichês). Caso: JULIANA INGLES (clichês 2937 e 3367) pedida em 60x120 → JULIANA INGLES 2026.
+- Ano da arte nova: sempre o ano corrente, mesmo em dezembro (substitui o "ano seguinte a partir de dezembro" da v1.20.0).
+- "Ajustar" uma arte que não foi criada na conversa exige a conferência do nome.
+
 ## v1.22.0 – 10/12/2026
 - Regra do usuário: tinta branca (ou cor muito clara) sobre papel branco/natural não aparece no monitor. A arte ganha um fundo de simulação em cinza claro fraco (RGB 0,85, retângulo do quadro inteiro, não é tinta) e o branco fica com a cor real. Na ficha, o Fundo continua "Natural do substrato" e as Observações avisam que o cinza não é impresso. Caso: Juliana Ingles 60x120 v3.
 
