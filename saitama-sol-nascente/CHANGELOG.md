@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.3.0 – 10/12/2026
+- Arte: "clichê de X cm" no e-mail é a largura do clichê, não o fechamento (regra do usuário, como na `arte-flexo-sol-nascente` v1.21.0). Caso Juliana Ingles 60x120.
+
 ## v2.2.0 – 10/12/2026
 - Arte com nome já existente: decidir pelo histórico, como na `arte-flexo-sol-nascente` v1.20.0. Layout novo + artes antigas já em clichê = arte nova com o ano, sem perguntar (caso ATL 2027, em que o Saitama perguntou "v2, reimpressão ou arte nova?" sem precisar).
 

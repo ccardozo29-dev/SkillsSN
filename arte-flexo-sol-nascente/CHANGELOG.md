@@ -1,5 +1,8 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.21.0 – 10/12/2026
+- Regra do usuário: "clichê de X cm" no pedido é a LARGURA do clichê (dimensão L da arte), não o fechamento. O fechamento fica no padrão (330 / 420) e só muda quando o pedido diz explicitamente fechamento, cilindro, passo ou repetição. Caso: Juliana Ingles 60x120 v1, feita no cilindro 600 por engano e corrigida na v2 em 330.
+
 ## v1.20.0 – 10/12/2026
 - Regra do usuário: nome que já existe é decidido pelo histórico antes de perguntar. Layout diferente, sem pedido de reimpressão, com as artes antigas do cliente já em pedido e clichê = arte nova com o ano (ano corrente, ou o seguinte a partir de dezembro; se ocupado, o próximo livre). Perguntar só quando o pedido fala em reimpressão, o layout é igual/parecido com uma arte existente ou a arte existente ainda está em aprovação (vN+1). Caso: ATL 2027 40x60.
 
