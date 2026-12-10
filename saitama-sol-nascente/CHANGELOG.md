@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.4.0 – 10/12/2026
+- Arte em branco sobre papel branco/natural: fundo cinza claro só de simulação, como na `arte-flexo-sol-nascente` v1.22.0 (regra do usuário; caso Juliana Ingles 60x120 v3).
+
 ## v2.3.0 – 10/12/2026
 - Arte: "clichê de X cm" no e-mail é a largura do clichê, não o fechamento (regra do usuário, como na `arte-flexo-sol-nascente` v1.21.0). Caso Juliana Ingles 60x120.
 

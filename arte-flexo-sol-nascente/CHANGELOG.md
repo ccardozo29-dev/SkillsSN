@@ -1,5 +1,8 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.22.0 – 10/12/2026
+- Regra do usuário: tinta branca (ou cor muito clara) sobre papel branco/natural não aparece no monitor. A arte ganha um fundo de simulação em cinza claro fraco (RGB 0,85, retângulo do quadro inteiro, não é tinta) e o branco fica com a cor real. Na ficha, o Fundo continua "Natural do substrato" e as Observações avisam que o cinza não é impresso. Caso: Juliana Ingles 60x120 v3.
+
 ## v1.21.0 – 10/12/2026
 - Regra do usuário: "clichê de X cm" no pedido é a LARGURA do clichê (dimensão L da arte), não o fechamento. O fechamento fica no padrão (330 / 420) e só muda quando o pedido diz explicitamente fechamento, cilindro, passo ou repetição. Caso: Juliana Ingles 60x120 v1, feita no cilindro 600 por engano e corrigida na v2 em 330.
 
