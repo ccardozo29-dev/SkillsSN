@@ -1,5 +1,8 @@
 # Changelog: arte-flexo-sol-nascente
 
+## v1.20.0 – 10/12/2026
+- Regra do usuário: nome que já existe é decidido pelo histórico antes de perguntar. Layout diferente, sem pedido de reimpressão, com as artes antigas do cliente já em pedido e clichê = arte nova com o ano (ano corrente, ou o seguinte a partir de dezembro; se ocupado, o próximo livre). Perguntar só quando o pedido fala em reimpressão, o layout é igual/parecido com uma arte existente ou a arte existente ainda está em aprovação (vN+1). Caso: ATL 2027 40x60.
+
 ## v1.19.0 – 09/12/2026
 - Regra do usuário: arte a partir de imagem ou padrão enviado reproduz os desenhos originais (contornados da imagem, mesmo traço e proporções). Nunca fazer "releitura" sem avisar: elemento que não der para reproduzir fiel é informado antes da entrega. Padrão que se repete: medir o período e usar um módulo da própria imagem. Caso: Pause 30x30 v2.
 

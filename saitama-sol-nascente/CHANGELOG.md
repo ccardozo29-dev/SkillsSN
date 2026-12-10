@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.2.0 – 10/12/2026
+- Arte com nome já existente: decidir pelo histórico, como na `arte-flexo-sol-nascente` v1.20.0. Layout novo + artes antigas já em clichê = arte nova com o ano, sem perguntar (caso ATL 2027, em que o Saitama perguntou "v2, reimpressão ou arte nova?" sem precisar).
+
 ## v2.1.0 – 09/12/2026
 - Arte com imagem de referência: reproduzir os desenhos da imagem, nunca "releitura" sem avisar (regra do usuário; caso Pause 30x30 v2).
 

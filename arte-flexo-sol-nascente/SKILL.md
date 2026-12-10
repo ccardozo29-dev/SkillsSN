@@ -92,8 +92,12 @@ Regra do usuário (26/11/2026). Antes de criar qualquer arte nova (v1), conferir
    - tiiny.host: links que começam com o nome.
 2. Resultado:
    - **LIVRE** (nada igual): seguir com a arte;
-   - **JÁ EXISTE** (igual em Pedidos, Produtos, Clichês, Dropbox ou tiiny): parar e perguntar ao usuário se é reimpressão (usar a arte e o clichê que já existem), nova versão da mesma arte (vN+1) ou arte nova com outro nome (ex. com o ano: "NOME 2026");
-   - **parecido** (um nome contém o outro): avisar e confirmar antes de seguir;
+   - **JÁ EXISTE** ou **parecido** (igual em Pedidos, Produtos, Clichês, Dropbox ou tiiny, ou um nome contém o outro): **decidir pelo histórico antes de perguntar** (regra do usuário, 10/12/2026; caso ATL 2027):
+     - **Arte nova com o ano** (não perguntar): o layout pedido é diferente das artes que já existem, o pedido não fala em reimpressão, e as artes existentes do cliente já viraram pedido e clichê (pedido finalizado ou clichê cadastrado). Não é reimpressão nem vN+1 de nenhuma delas: é arte nova, com o nome do cliente + ano: o **ano corrente**, ou o **ano seguinte a partir de dezembro**; se esse nome também já existir, o próximo ano livre (ex.: em 10/12/2026, com ATL e ATL 2026 já com clichê → **ATL 2027**). Conferir o nome novo com `conferir_nome.py` (tem que dar LIVRE) e seguir com a v1. Na entrega, dizer numa linha por que virou arte nova e quais artes o cliente já tem;
+     - **reimpressão**: só quando o pedido diz reimpressão/repetir, ou quando o layout enviado é igual ao de uma arte que já existe: perguntar se é para usar a arte e o clichê que já existem;
+     - **nova versão (vN+1)**: só quando a arte existente ainda não virou clichê (em criação ou aprovação) e o pedido é ajuste dela;
+     - ficou em dúvida entre esses casos (ex. layout parecido com uma arte existente): aí sim perguntar, mostrando o que achou;
+     - erro que gerou a regra: ATL 40x60 (10/12/2026), layout novo de um cliente com ATL (2021) e ATL 2026 já em clichê; o Saitama perguntou se era v2 da ATL 2026, reimpressão ou arte nova, em vez de criar a ATL 2027;
    - cliente encontrado: listar as artes que ele já tem (`artes_do_cliente`) e perguntar se a nova substitui alguma delas.
 3. Na entrega, uma linha com o resultado da conferência (ex.: "Nome conferido: livre no TeamDesk, no Dropbox e no tiiny.host; o cliente já tem a arte VALORIE").
 4. Correção ou nova versão de uma arte que nós mesmos criamos nesta conversa não precisa de nova conferência.
