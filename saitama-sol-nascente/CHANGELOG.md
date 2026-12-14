@@ -1,5 +1,9 @@
 # Changelog: saitama-sol-nascente
 
+## v2.6.0 – 14/12/2026
+- Faturas da Braspress (link `protocoloweb`, vindas direto da Braspress ou encaminhadas) deixam de ser do Saitama: quem atende é a tarefa "Conciliação fatura Braspress" (skill nova `fatura-braspress-sol-nascente`), com exceção autorizada pelo usuário à regra de só atender remetentes internos.
+- O Saitama pula esses fios (não responde, não marca como Ignorado) e exclui da busca o marcador novo `Claude SN/Fatura Braspress`.
+
 ## v2.5.0 – 10/12/2026
 - Arte: mesmo desenho em formato/clichê novo de arte que já tem clichê = arte nova com o ano (caso JULIANA INGLES 2026). Ano corrente mesmo em dezembro. "Ajusta essa arte" com link de arte antiga não dispensa a conferência do nome; só a arte criada pelo Saitama no mesmo fio dispensa. Como na `arte-flexo-sol-nascente` v1.23.0.
 
