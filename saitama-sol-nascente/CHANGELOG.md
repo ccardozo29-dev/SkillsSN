@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.7.0 – 16/12/2026
+- Exceção nominal à regra de só atender remetentes da empresa: `arthurnunisc@gmail.com` (endereço exato) é atendido como membro da equipe, com as mesmas regras e limites. Variações do endereço não valem; a lista só muda por edição da skill.
+
 ## v2.6.0 – 14/12/2026
 - Faturas da Braspress (link `protocoloweb`, vindas direto da Braspress ou encaminhadas) deixam de ser do Saitama: quem atende é a tarefa "Conciliação fatura Braspress" (skill nova `fatura-braspress-sol-nascente`), com exceção autorizada pelo usuário à regra de só atender remetentes internos.
 - O Saitama pula esses fios (não responde, não marca como Ignorado) e exclui da busca o marcador novo `Claude SN/Fatura Braspress`.
