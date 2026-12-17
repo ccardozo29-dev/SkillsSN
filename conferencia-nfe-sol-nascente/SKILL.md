@@ -1,6 +1,6 @@
 ---
 name: conferencia-nfe-sol-nascente
-description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, IBS/CBS, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota.
+description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, IBS/CBS, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota; e para a auditoria periódica das faturas dos pedidos faturados (terças e sextas, relatório com reincidências).
 ---
 
 # Conferência de NF-e: Sol Nascente Papéis
@@ -62,6 +62,29 @@ Pedido da nota "em PDF" ("me envia a NF da Tex Cotton em PDF"): ache o XML no Dr
 ## Conferência de um XML avulso (usuário anexou a nota)
 
 Rode `python3 conferir_nfe.py <arquivo.xml>` e responda com o relatório. Não publique no Drive, a menos que o usuário peça.
+
+## Auditoria periódica das faturas (tarefa agendada: terças e sextas, 11h)
+
+Pedido do usuário (17/12/2026): duas vezes por semana, auditar as faturas (boletos) dos **pedidos faturados nos últimos 10 dias** no TeamDesk e mandar **um relatório só**, por e-mail, para `claudio@solnascentepapeis.com` com cópia para `mirian.silva@solnascentepapeis.com`. Problema que já apareceu num relatório anterior e continua aparecendo é **destacado como "já reportado e não corrigido"**, com a data do primeiro reporte. Só lê o TeamDesk.
+
+O que confere (script `auditoria_faturas.py`, no fim desta skill; agrupa os pedidos pela NF):
+- pago antecipado + faturas = total dos pedidos da nota; diferença de centavos, até R$ 1,00, é OK;
+- nota sem fatura: OK se o valor pago cobre o total; "aguardando" até as 18h do próximo dia útil após o faturamento; depois disso ❌ (ou ⚠️ "pagamento sem registro" quando a condição é à vista, PIX ou no embarque);
+- banco emissor conforme "Faturar por" (FIBRA → BB - FIBRA; Sol Nascente → BB - MATRIZ); condição com RECIBO → emissor RECIBO;
+- número de parcela repetido, vencimento vazio ou antes do faturamento, fatura sem o número da NF;
+- vencimentos × condição (folga de 3 dias; vale qualquer condição dos pedidos da nota; Aniger: OC em 35 dias e fatura em 28 é o acordo; valor abaixo de R$ 100 em parcela única é aceito);
+- pedidos com total zero (amostra, reposição, estoque) ficam fora.
+
+Histórico entre rodadas: pasta do Drive `SolNascente/Auditoria-Faturas` (id `1D51BQ3QhwogdkoHtAO0HtHR9mf276Avp`). Cada rodada publica `AAAA-MM-DD Auditoria faturas - estado.json` (lista dos problemas com `id`, data do primeiro reporte e nº de relatórios) e `AAAA-MM-DD Auditoria faturas.md` (o relatório). O conector não edita arquivos: sempre um arquivo novo por rodada.
+
+Rotina:
+1. Preparação normal (teamdesk.py + TEAMDESK_TOKEN) e salve o bloco `auditoria_faturas.py` no diretório de trabalho.
+2. Estado anterior: `search_files` com `parentId = '1D51BQ3QhwogdkoHtAO0HtHR9mf276Avp' and title contains 'estado.json'`, `orderBy: modifiedTime desc`; baixe o mais novo com `download_file_content` e salve como `anterior.json`. Nenhum: primeira rodada, rode sem `--anterior`.
+3. `python3 auditoria_faturas.py --dias 10 [--anterior anterior.json] --estado estado.json --html relatorio.html --texto relatorio.txt` (a última linha traz `ASSUNTO: ...`).
+4. Revise os ❌ e ⚠️ (falso alarme evidente: confira no TeamDesk e ajuste o relatório, dizendo o que mudou na resposta final).
+5. E-mail **único**: Gmail `send_message`, `to: ["claudio@solnascentepapeis.com"]`, `cc: ["mirian.silva@solnascentepapeis.com"]`, `subject` = o ASSUNTO, `htmlBody` = relatorio.html, `body` = relatorio.txt. Mande mesmo quando estiver tudo OK (assunto "... / TUDO OK").
+6. Só depois do e-mail enviado, publique na pasta `Auditoria-Faturas` o `estado.json` (`contentMimeType: application/json`) e o relatório em texto (`text/markdown`), ambos com `disableConversionToGoogleType: true`. Se o e-mail falhar, não publique o estado (a próxima rodada compara com o último relatório que de fato saiu).
+7. Resposta final: o assunto e uma linha por pendência, reincidentes primeiro.
 
 ## O que o script confere
 
@@ -1595,4 +1618,286 @@ if __name__ == '__main__':
                   open(arq_emails, 'w'), ensure_ascii=False, indent=1)
     if saida:
         json.dump(resultados, open(saida, 'w'), ensure_ascii=False, indent=1, default=_json_padrao)
+```
+
+## auditoria_faturas.py
+```python
+#!/usr/bin/env python3
+"""Auditoria das faturas (boletos) dos pedidos faturados nos últimos N dias (TeamDesk, banco 72265).
+
+Uso: python3 auditoria_faturas.py [--dias 10] [--anterior estado_anterior.json]
+                                   --estado estado.json --html relatorio.html --texto relatorio.txt
+Requer teamdesk.py (skill teamdesk-sol-nascente) no mesmo diretório e TEAMDESK_TOKEN no ambiente.
+Só lê o TeamDesk. Imprime o assunto do e-mail na última linha (ASSUNTO: ...).
+"""
+import argparse, html, json, re, sys
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+
+import teamdesk as td
+
+TOL_FIN = 1.00          # centavos: OK (regra de 17/12/2026)
+FOLGA_DIAS = 3          # ajuste de dia útil nos vencimentos
+HORA_FATURAS = 18       # faturas entram até as 18h do próximo dia útil após o faturamento
+EMISSOR = {'FIBRA': 'BB - FIBRA', 'MATRIZ': 'BB - MATRIZ', 'FILIAL': 'BB - MATRIZ'}
+SEM_PRAZO = ('VISTA', 'PIX', 'EMBARQUE', 'AMOSTRA', 'REPOSI', 'ESTOQUE', 'CART', 'ANTECIP')
+BRT = timezone(timedelta(hours=-3))
+
+COLS_P = ['Pedido #', 'Empresa', 'Situação', 'Faturado em', 'Nota Fiscal', 'Faturar por', 'Condições',
+          'Pagamento', 'Valor pago', 'Confirmado', 'Total Pedido']
+COLS_F = ['Fatura #', 'Pedido', 'Vencimento', 'Valor', 'Emissor', 'Pago em', 'Situação']
+
+
+def d(s):
+    return date.fromisoformat(s[:10]) if s else None
+
+
+def brl(v):
+    return 'R$ ' + f'{v:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def dbr(x):
+    return x.strftime('%d/%m/%Y') if x else '—'
+
+
+def nfs(v):
+    """Campo Nota Fiscal (numérico); duas notas vêm juntas separadas por 0: 21085021086 = 21085 e 21086."""
+    if v in (None, ''):
+        return []
+    s = str(int(v)) if isinstance(v, (int, float)) else str(v).strip()
+    m = re.fullmatch(r'(\d{4,5})0(\d{4,5})', s)
+    if m and len(s) > 6:
+        return [m[1], m[2]]
+    return [s]
+
+
+def prox_util(x):
+    x += timedelta(1)
+    while x.weekday() > 4:
+        x += timedelta(1)
+    return x
+
+
+def prazos(cond):
+    c = (cond or '').upper()
+    if not c or any(w in c for w in SEM_PRAZO):
+        return None
+    n = [int(x) for x in re.findall(r'\d+', c)]
+    return sorted(n) or None
+
+
+def empresa(fp):
+    for k in EMISSOR:
+        if fp and k in fp.upper():
+            return k
+
+
+def auditar(dias, agora):
+    hoje = agora.date()
+    peds = td.consultar('Pedido', COLS_P, filtro=f'[Faturado em]>=Today()-Days({dias})')
+    peds = [p for p in peds if (p.get('Situação') or '') != 'CANCELADO']
+    chaves = [p['Pedido #'] for p in peds]
+    fats = []
+    for i in range(0, len(chaves), 40):
+        fats += td.consultar('Fatura', COLS_F, filtro=' or '.join(f'[Pedido]="{k}"' for k in chaves[i:i + 40]))
+    fpp = defaultdict(list)
+    for f in fats:
+        fpp[f['Pedido']].append(f)
+
+    grupos = defaultdict(list)
+    for p in peds:
+        k = tuple(nfs(p.get('Nota Fiscal')))
+        grupos[k if k and k != ('0',) else ('SEM NF', p['Pedido #'])].append(p)
+
+    problemas, info, ok = [], [], 0
+    for chave, ps in grupos.items():
+        ids = [p['Pedido #'] for p in ps]
+        curtos = ', '.join(i.split('-')[-1] for i in ids)
+        cliente = ps[0].get('Empresa') or ''
+        tot = round(sum(p.get('Total Pedido') or 0 for p in ps), 2)
+        if abs(tot) < 0.005:
+            ok += 1                     # amostra, reposição, transferência para estoque
+            continue
+        nf = '/'.join(chave) if chave[0] != 'SEM NF' else '—'
+        fs = [f for i in ids for f in fpp[i]]
+        pago = round(sum(p.get('Valor pago') or 0 for p in ps), 2)
+        soma = round(sum(f.get('Valor') or 0 for f in fs), 2)
+        fe = min(d(p['Faturado em']) for p in ps)
+        conds = sorted({(p.get('Condições') or '').strip() for p in ps})
+        pagto = {(p.get('Pagamento') or '').upper() for p in ps}
+        fp = ps[0].get('Faturar por') or ''
+        recibo = any('RECIBO' in c.upper() for c in conds)
+        base = dict(nf=nf, pedidos=curtos, cliente=cliente, faturado=dbr(fe), total=tot)
+        achados = []
+
+        def add(nivel, tipo, texto, ref=''):
+            achados.append(dict(base, nivel=nivel, id=f'{nf if nf != "—" else ids[0]}|{tipo}|{ref}', texto=texto))
+
+        if nf == '—':
+            add('⚠️', 'sem_nf', '"Faturado em" preenchido, mas o campo "Nota Fiscal" está vazio.')
+        if not fs:
+            prazo = datetime.combine(prox_util(fe), datetime.min.time()).replace(hour=HORA_FATURAS, tzinfo=BRT)
+            if abs(pago - tot) <= TOL_FIN:
+                pass
+            elif agora < prazo:
+                info.append(dict(base, texto=f'Aguardando faturas (prazo até {prazo:%d/%m %H:%M}).'))
+                continue
+            elif pagto & {'TOTAL ANTECIPADO', 'CARTAO DE CREDITO'} or any(w in c.upper() for c in conds for w in ('VISTA', 'EMBARQUE', 'PIX')):
+                add('⚠️', 'pagto_sem_registro', f'Condição "{" / ".join(conds)}": valor pago registrado {brl(pago)} '
+                    f'de {brl(tot)} e nenhuma fatura. Confirmar o pagamento ou lançar o boleto.')
+            else:
+                add('❌', 'sem_fatura', f'Nenhuma fatura lançada (a receber {brl(tot - pago)}, condição "{" / ".join(conds)}").')
+        else:
+            if abs(pago + soma - tot) > TOL_FIN:
+                add('❌', 'soma', f'Pago antecipado {brl(pago)} + faturas {brl(soma)} = {brl(pago + soma)}, '
+                    f'mas o total é {brl(tot)} (diferença {brl(pago + soma - tot)}).')
+            if pagto <= {'TOTAL ANTECIPADO', 'CARTAO DE CREDITO'}:
+                add('⚠️', 'antecipado_com_fatura', f'Pagamento "{"/".join(sorted(pagto))}", mas há faturas lançadas.')
+        nums = [f.get('Fatura #') or '' for f in fs]
+        for n in sorted({x for x in nums if nums.count(x) > 1}):
+            add('❌', 'parcela_repetida', f'Número de parcela {n} lançado {nums.count(n)} vezes (renumerar).', n)
+        emp = empresa(fp)
+        for f in fs:
+            num, emi, venc = f.get('Fatura #') or '?', f.get('Emissor') or 'vazio', d(f.get('Vencimento'))
+            if recibo:
+                if emi.upper() != 'RECIBO':
+                    add('⚠️', 'emissor', f'Fatura {num}: condição diz RECIBO (sem boleto), mas o emissor é {emi}.', num)
+            elif emp and emi != EMISSOR[emp]:
+                add('❌', 'emissor', f'Fatura {num}: emissor {emi}; pedido faturado por {fp}, deveria ser {EMISSOR[emp]}.', num)
+            if not venc:
+                add('❌', 'sem_vencimento', f'Fatura {num} sem vencimento.', num)
+            elif venc < fe:
+                add('❌', 'vencimento_antes', f'Fatura {num} vence em {dbr(venc)}, antes do faturamento ({dbr(fe)}).', num)
+            pre = num.split('-')[0].strip()
+            if nf != '—' and pre and pre not in chave:
+                add('⚠️', 'numero_fatura', f'Fatura {num} não tem o número da NF {nf}.', num)
+        # prazos: vale qualquer uma das condições dos pedidos da nota (folga de 3 dias)
+        lista = [p for p in (prazos(c) for c in conds) if p]
+        venc_dias = sorted((d(f['Vencimento']) - fe).days for f in fs if f.get('Vencimento'))
+        if fs and lista and venc_dias:
+            aniger = 'ANIGER' in cliente.upper()   # acordo: OC em 35 dias, fatura em 28
+
+            def bate(pz):
+                if len(pz) != len(venc_dias):
+                    return False
+                return all(abs(a - b) <= FOLGA_DIAS or (aniger and b == 35 and abs(a - 28) <= FOLGA_DIAS)
+                           for a, b in zip(venc_dias, pz))
+            if not any(bate(pz) for pz in lista):
+                if all(len(pz) != len(venc_dias) for pz in lista) and tot < 100:
+                    pass        # valor pequeno lançado em parcela única: aceitável
+                else:
+                    add('⚠️', 'prazo', f'Vencimentos em {"/".join(map(str, venc_dias))} dias, '
+                        f'condição "{" / ".join(conds)}".')
+        if achados:
+            problemas += achados
+        else:
+            ok += 1
+    return problemas, info, ok, len(grupos)
+
+
+def comparar(problemas, anterior, hoje):
+    """Marca reincidentes e lista os que sumiram (corrigidos)."""
+    ant = {p['id']: p for p in (anterior or {}).get('problemas', [])}
+    for p in problemas:
+        a = ant.get(p['id'])
+        if a:
+            p['primeiro_reporte'] = a.get('primeiro_reporte') or a.get('reportado_em')
+            p['vezes'] = (a.get('vezes') or 1) + 1
+        else:
+            p['primeiro_reporte'] = hoje.strftime('%d/%m/%Y')
+            p['vezes'] = 1
+        p['reportado_em'] = hoje.strftime('%d/%m/%Y')
+    atuais = {p['id'] for p in problemas}
+    corrigidos = [a for i, a in ant.items() if i not in atuais]
+    return corrigidos
+
+
+def montar(problemas, info, corrigidos, ok, total, dias, hoje, nfs_auditadas):
+    reinc = [p for p in problemas if p['vezes'] > 1]
+    novos = [p for p in problemas if p['vezes'] == 1]
+    ordem = {'❌': 0, '⚠️': 1}
+    chave = lambda p: (ordem.get(p['nivel'], 2), p['nf'])
+    reinc.sort(key=chave); novos.sort(key=chave)
+    n_nf = len({p['nf'] for p in problemas})
+    assunto = (f'AUDITORIA DE FATURAS {hoje:%d/%m/%Y} / ' +
+               ('TUDO OK' if not problemas else
+                f'{len(problemas)} PENDÊNCIA(S)' + (f' – {len(reinc)} JÁ REPORTADA(S) E NÃO CORRIGIDA(S)' if reinc else '')))
+    esc = html.escape
+    st = 'border:1px solid #ccc;padding:4px 6px;font-size:13px;vertical-align:top'
+
+    def tabela(lst, rein):
+        if not lst:
+            return '<p>Nenhuma.</p>'
+        cab = ['', 'NF', 'Pedido(s)', 'Cliente', 'Faturado', 'Problema'] + (['Reportado desde'] if rein else [])
+        h = '<table style="border-collapse:collapse"><tr>' + ''.join(f'<th style="{st};background:#eee">{c}</th>' for c in cab) + '</tr>'
+        for p in lst:
+            cel = [p['nivel'], p['nf'], p['pedidos'], p['cliente'][:40], p['faturado'], p['texto']]
+            if rein:
+                cel.append(f"<b>{p['primeiro_reporte']}</b> ({p['vezes']}º relatório)")
+            h += '<tr>' + ''.join(f'<td style="{st}">{c if i == 6 else esc(str(c))}</td>' for i, c in enumerate(cel)) + '</tr>'
+        return h + '</table>'
+
+    h = [f'<p>Auditoria das faturas dos pedidos faturados nos últimos {dias} dias '
+         f'({dbr(hoje - timedelta(dias))} a {dbr(hoje)}): <b>{total} notas</b>, <b>{ok} corretas</b>, '
+         f'<b>{n_nf} com pendência</b>.</p>']
+    if reinc:
+        h.append(f'<h3 style="color:#b00000">⚠ Já reportado e ainda não corrigido ({len(reinc)})</h3>' + tabela(reinc, True))
+    h.append(f'<h3>Pendências novas ({len(novos)})</h3>' + tabela(novos, False))
+    if corrigidos:
+        h.append('<h3>Corrigido desde o último relatório</h3><ul>' +
+                 ''.join(f"<li>NF {esc(c['nf'])} – {esc(c['cliente'][:40])}: {esc(c['texto'])}</li>" for c in corrigidos
+                         if c['nf'] in nfs_auditadas) + '</ul>')
+    if info:
+        h.append('<h3>Aguardando faturas (ainda no prazo)</h3><ul>' +
+                 ''.join(f"<li>NF {esc(i['nf'])} – {esc(i['cliente'][:40])} (pedidos {esc(i['pedidos'])}): {esc(i['texto'])}</li>" for i in info) + '</ul>')
+    h.append('<p style="color:#666;font-size:12px">Regras: pago antecipado + faturas = total do pedido (centavos, até R$ 1,00, são OK); '
+             'banco emissor conforme "Faturar por" (FIBRA → BB - FIBRA; Sol Nascente → BB - MATRIZ; condição com RECIBO → RECIBO); '
+             'parcelas sem número repetido; vencimentos conforme a condição (folga de 3 dias; Aniger: OC 35 dias, fatura 28). '
+             'Faturas entram até as 18h do próximo dia útil após o faturamento. Somente leitura: nada foi alterado no TeamDesk.</p>')
+    txt = [assunto, '']
+    if reinc:
+        txt.append('JÁ REPORTADO E NÃO CORRIGIDO:')
+        txt += [f"{p['nivel']} NF {p['nf']} ({p['cliente'][:30]}, pedidos {p['pedidos']}): {p['texto']} – reportado desde {p['primeiro_reporte']}" for p in reinc]
+        txt.append('')
+    txt.append('PENDÊNCIAS NOVAS:')
+    txt += [f"{p['nivel']} NF {p['nf']} ({p['cliente'][:30]}, pedidos {p['pedidos']}): {p['texto']}" for p in novos] or ['Nenhuma.']
+    return assunto, '\n'.join(h), '\n'.join(txt)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dias', type=int, default=10)
+    ap.add_argument('--anterior')
+    ap.add_argument('--estado', required=True)
+    ap.add_argument('--html', required=True)
+    ap.add_argument('--texto', required=True)
+    a = ap.parse_args()
+    agora = datetime.now(BRT)
+    hoje = agora.date()
+    anterior = json.load(open(a.anterior)) if a.anterior else None
+    problemas, info, ok, total = auditar(a.dias, agora)
+    corrigidos = comparar(problemas, anterior, hoje)
+    # "corrigido" só para NF ainda dentro da janela (a que saiu da janela não é listada)
+    assunto, htm, txt = montar(problemas, info, corrigidos, ok, total, a.dias, hoje, _nfs_janela(a.dias))
+    json.dump(dict(data=hoje.isoformat(), dias=a.dias, problemas=problemas), open(a.estado, 'w'), ensure_ascii=False, indent=1)
+    open(a.html, 'w').write(htm)
+    open(a.texto, 'w').write(txt)
+    print(txt)
+    print('ASSUNTO:', assunto)
+
+
+_cache_nfs = None
+
+
+def _nfs_janela(dias):
+    """Todas as NFs faturadas na janela (para dizer 'corrigido' só do que ainda está na janela)."""
+    global _cache_nfs
+    if _cache_nfs is None:
+        ps = td.consultar('Pedido', ['Nota Fiscal'], filtro=f'[Faturado em]>=Today()-Days({dias})')
+        _cache_nfs = {'/'.join(nfs(p.get('Nota Fiscal'))) for p in ps}
+    return _cache_nfs
+
+
+if __name__ == '__main__':
+    main()
 ```

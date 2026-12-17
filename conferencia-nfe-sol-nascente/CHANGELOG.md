@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.13.0 (17/12/2026)
+- Nova rotina "Auditoria periódica das faturas" (terças e sextas, 11h): pedidos faturados nos últimos 10 dias, agrupados por NF, com as regras de faturas (soma com tolerância de R$ 1,00, banco emissor e RECIBO, parcela repetida, vencimentos × condição, nota sem fatura depois do prazo). Um relatório por e-mail para claudio@solnascentepapeis.com com cópia para mirian.silva@solnascentepapeis.com. Histórico em `SolNascente/Auditoria-Faturas` no Drive: problema que já saiu num relatório anterior e continua aparecendo vai destacado como "já reportado e não corrigido", com a data do primeiro reporte; o que sumiu aparece como corrigido. Script `auditoria_faturas.py` no fim da skill.
+
 ## 1.12.0 (17/12/2026)
 - Valores próximos são OK: no financeiro (pago antecipado + faturas × total da nota, fatura × duplicata, total devido × faturas, duplicatas sem fatura × valor pago), diferença de centavos, até R$ 1,00 (`TOL_FIN`), deixa de ser divergência ou atenção e fica só anotada no detalhe (casos reais: NF 7061, R$ 0,10; NF 20983, R$ 0,70).
 - RECIBO: quando a "Condições" do pedido diz RECIBO, não se gera boleto bancário e só se aguarda o depósito em conta. A fatura lançada com emissor `RECIBO` passa a ser OK; fatura com outro emissor nesse caso é atenção (casos reais: NF 21041 Haco, NF 20984 Veste).
