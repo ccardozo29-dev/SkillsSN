@@ -1,5 +1,9 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.12.0 (17/12/2026)
+- Valores próximos são OK: no financeiro (pago antecipado + faturas × total da nota, fatura × duplicata, total devido × faturas, duplicatas sem fatura × valor pago), diferença de centavos, até R$ 1,00 (`TOL_FIN`), deixa de ser divergência ou atenção e fica só anotada no detalhe (casos reais: NF 7061, R$ 0,10; NF 20983, R$ 0,70).
+- RECIBO: quando a "Condições" do pedido diz RECIBO, não se gera boleto bancário e só se aguarda o depósito em conta. A fatura lançada com emissor `RECIBO` passa a ser OK; fatura com outro emissor nesse caso é atenção (casos reais: NF 21041 Haco, NF 20984 Veste).
+
 ## 1.11.0 (09/12/2026)
 - Inscrição estadual: nota × pedido comparadas só pelos dígitos, sem zeros à esquerda. Diferença apenas de um zero à frente ("0258487500" × "258487500") ou de pontuação ("258.487.500") é ignorada (OK, sem atenção).
 

@@ -103,7 +103,7 @@ Resultados: ✅ OK · ⚠️ atenção (provável certo, ou cadastro a corrigir;
   - **Apelidos** (tabela `TRANSPORTADORA_APELIDOS`): **"CIF NH" = "BATISTENSE" = SOUZA & CLEMES TRANSPORTE DE CARGAS LTDA** (Batistense é o nome fantasia da Souza & Clemes; CIF NH é a rota CIF até Novo Hamburgo feita por ela). Apelidos novos que o usuário informar entram nessa tabela.
   - Retirada pelo cliente só quando o próprio campo Transportadora diz isso ("O PRÓPRIO", "RETIRA"), ou quando ele está vazio e "Coleta por" é "O PRÓPRIO": aí nota sem transportadora é OK Nota com "O PRÓPRIO" no lugar da transportadora também é OK (caso real: NF 7122). "Coleta por: O PRÓPRIO" junto com uma transportadora (ex. "CIF NH") **não** é retirada. "Coleta por" com outra transportadora (ex. "LS CARGAS") aparece como ℹ️ (coleta / redespacho).
 - Volumes; peso bruto × etiquetas ("5 COM 4 - 10 KG" = 50 kg) ou peso sugerido (tolerância 10%).
-- **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. **Faturas ainda não lançadas** (nenhuma fatura no pedido e o prazo ainda não passou: 18h do próximo dia útil após a emissão): ℹ️ "aguardando faturas", sem ❌; o relatório recebe `AGUARDANDO FATURAS` no nome e a nota é reconferida depois do prazo, quando a falta vira ❌. Cada fatura casa com uma duplicata de mesmo valor e vencimento; centavo de diferença na parcela é ⚠️. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). **Banco emissor de cada boleto** (campo Emissor da fatura) conforme o "Faturar por" do pedido: FIBRA → `BB - FIBRA`; SOL NASCENTE (matriz ou filial) → `BB - MATRIZ`. Qualquer outro emissor é ❌ (o dinheiro cairia na conta da outra empresa). Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
+- **Financeiro:** valor pago antecipado + soma das faturas (boletos) = total da nota. **Faturas ainda não lançadas** (nenhuma fatura no pedido e o prazo ainda não passou: 18h do próximo dia útil após a emissão): ℹ️ "aguardando faturas", sem ❌; o relatório recebe `AGUARDANDO FATURAS` no nome e a nota é reconferida depois do prazo, quando a falta vira ❌. Cada fatura casa com uma duplicata de mesmo valor e vencimento. **Valores próximos são OK** (regra de 17/12/2026): diferença de centavos, até R$ 1,00 (`TOL_FIN`), entre pago + faturas e o total, entre fatura e duplicata ou no total devido não é alerta, só fica anotada no detalhe. Duplicatas sem fatura precisam somar o valor pago antecipado. Prazos das duplicatas × "Condições" (até 3 dias de folga para dia útil). **Banco emissor de cada boleto** (campo Emissor da fatura) conforme o "Faturar por" do pedido: FIBRA → `BB - FIBRA`; SOL NASCENTE (matriz ou filial) → `BB - MATRIZ`. Qualquer outro emissor é ❌ (o dinheiro cairia na conta da outra empresa). **Exceção RECIBO** (regra de 17/12/2026): quando a "Condições" do pedido diz RECIBO, não se gera boleto bancário e só se aguarda o depósito em conta; aí a fatura lançada como `RECIBO` é ✅, e fatura com outro emissor é ⚠️. Pedido em cartão sem forma 03, ou com boleto sem forma 15: ⚠️. Situação da fatura (ex.: "Aguardando remessa") vai como ℹ️.
 
 Regras novas que o usuário pedir entram no script e nesta lista (e sobem a versão).
 
@@ -274,6 +274,9 @@ import teamdesk as td
 
 NS = {'n': 'http://www.portalfiscal.inf.br/nfe'}
 TOL = 0.02   # tolerância de arredondamento em R$
+# Financeiro (pago antecipado, faturas, duplicatas, total devido): diferenças pequenas, de centavos,
+# são OK (regra do usuário, 17/12/2026).
+TOL_FIN = 1.00
 
 OK, ATENCAO, ERRO, INFO = 'OK', 'ATENÇÃO', 'ERRO', 'INFO'
 ICONE = {OK: '✅', ATENCAO: '⚠️', ERRO: '❌', INFO: 'ℹ️'}
@@ -1253,7 +1256,7 @@ def conferir_pedido(n, dp, c):
     soma_fat = round(sum(num(f.get('Valor')) or 0 for f in fats), 2)
     fecha = round(pago + soma_fat, 2)
     prazo = prazo_faturas(n['emissao']) if n['emissao'] else None
-    aguardando = (not fats and not igual(pago, vnf) and prazo is not None and agora_brasilia() < prazo)
+    aguardando = (not fats and not igual(pago, vnf, TOL_FIN) and prazo is not None and agora_brasilia() < prazo)
     dp['aguardando_faturas'] = prazo if aguardando else None
     if aguardando:
         c.add(g, 'Faturas (boletos) no TeamDesk', INFO, brl(round(vnf - pago, 2)) + ' a faturar',
@@ -1261,18 +1264,19 @@ def conferir_pedido(n, dp, c):
               f'Normal: as faturas entram no fim do dia da emissão (~18h) ou no próximo dia útil. '
               f'Reconferir depois de {prazo:%d/%m/%Y %H:%M}.')
     else:
-        c.add(g, 'Pago antecipado + faturas = total da nota', OK if igual(fecha, vnf) else ERRO, brl(vnf),
+        c.add(g, 'Pago antecipado + faturas = total da nota', OK if igual(fecha, vnf, TOL_FIN) else ERRO, brl(vnf),
               f'{brl(pago)} + {brl(soma_fat)} = {brl(fecha)}',
-              '' if igual(fecha, vnf) else f'Diferença de {brl(round(vnf - fecha, 2))}.')
+              '' if igual(fecha, vnf) else f'Diferença de {brl(round(vnf - fecha, 2))}'
+              + (' (centavos: OK).' if igual(fecha, vnf, TOL_FIN) else '.'))
     td_debito = num(p.get('Total Devido'))
-    if not aguardando and td_debito is not None and not igual(td_debito, soma_fat):
+    if not aguardando and td_debito is not None and not igual(td_debito, soma_fat, TOL_FIN):
         c.add(g, 'Total devido × faturas', ATENCAO, '', f'devido {brl(td_debito)} × faturas {brl(soma_fat)}')
 
     # casa cada fatura com uma duplicata (mesmo valor; vencimento mais próximo)
     dups = list(n['dups'])
     for f in sorted(fats, key=lambda f: str(f.get('Vencimento'))):
         v, venc = num(f.get('Valor')), dt(f.get('Vencimento'))
-        cand = [d for d in dups if igual(d['vDup'], v)]
+        cand = [d for d in dups if igual(d['vDup'], v)] or [d for d in dups if igual(d['vDup'], v, TOL_FIN)]
         d = min(cand, key=lambda d: abs((d['dVenc'] - venc).days) if d['dVenc'] and venc else 999, default=None)
         rot = f"Fatura {f.get('Fatura #')}"
         if d is None:
@@ -1282,14 +1286,22 @@ def conferir_pedido(n, dp, c):
         obs = []
         if d['dVenc'] != venc:
             obs.append('Vencimento diferente.')
-        if abs((d['vDup'] or 0) - (v or 0)) >= 0.005:
-            obs.append(f"Diferença de {brl(round(abs(d['vDup'] - v), 2))} entre o boleto e a duplicata (arredondamento da parcela).")
+        nota_valor = ''
+        if abs((d['vDup'] or 0) - (v or 0)) >= 0.005:   # centavos (até TOL_FIN): OK, só anotado
+            nota_valor = f"Diferença de {brl(round(abs(d['vDup'] - v), 2))} entre a fatura e a duplicata (arredondamento: OK)."
         c.add(g, rot, ATENCAO if obs else OK, f"dup {d['nDup']}: {brl(d['vDup'])} venc. {dbr(d['dVenc'])}",
-              f'{brl(v)} venc. {dbr(venc)}', ' '.join(obs))
+              f'{brl(v)} venc. {dbr(venc)}', ' '.join(obs + ([nota_valor] if nota_valor else [])))
         emp = _empresa_pedido(fp)
         if emp:
             certo = EMISSOR_FATURA[emp]
-            if norm(f.get('Emissor')) == norm(certo):
+            recibo = 'RECIBO' in norm(p.get('Condições') or '').upper()
+            if recibo and norm(f.get('Emissor')) == norm('RECIBO'):
+                # Condição com RECIBO: não se gera boleto, aguarda-se o depósito em conta (regra do usuário, 17/12/2026).
+                c.add(g, f'{rot}: banco emissor', OK, 'RECIBO (condição do pedido)', f.get('Emissor'))
+            elif recibo:
+                c.add(g, f'{rot}: banco emissor', ATENCAO, 'RECIBO (condição do pedido)', f.get('Emissor') or 'vazio',
+                      'A condição do pedido diz RECIBO (sem boleto, aguarda depósito), mas a fatura foi lançada com outro emissor.')
+            elif norm(f.get('Emissor')) == norm(certo):
                 c.add(g, f'{rot}: banco emissor', OK, n['emit']['xNome'], f.get('Emissor'))
             else:
                 c.add(g, f'{rot}: banco emissor', ERRO, n['emit']['xNome'], f.get('Emissor') or 'vazio',
@@ -1298,7 +1310,7 @@ def conferir_pedido(n, dp, c):
             c.add(g, f'{rot}: situação', INFO, '', f.get('Situação'))
     if dups:
         sobra = round(sum(d['vDup'] or 0 for d in dups), 2)
-        if pago and igual(sobra, pago):
+        if pago and igual(sobra, pago, TOL_FIN):
             c.add(g, 'Duplicatas sem fatura', OK, ', '.join(f"{d['nDup']} {brl(d['vDup'])}" for d in dups),
                   f'= valor pago antecipado {brl(pago)}')
         elif aguardando:
