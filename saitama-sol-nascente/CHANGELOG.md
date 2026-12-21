@@ -1,5 +1,8 @@
 # Changelog: saitama-sol-nascente
 
+## v2.9.2 – 21/12/2026
+- `guia_icms_ce.py`: navegador com fuso `America/Fortaleza` e idioma pt-BR. Em UTC (padrão da nuvem) o SITRAM mandava a data de pagamento com +00:00 e o firewall da SEFAZ rejeitava a emissão; com o fuso do Brasil o DAE da NF 7150 saiu certo (R$ 353,21, vencimento 04/01/2027). A v2.9.1 tinha atribuído a falha a um bloqueio do ambiente: corrigido.
+
 ## v2.9.1 – 21/12/2026
 - `guia_icms_ce.py`: quando o SITRAM não entrega o PDF (firewall da SEFAZ com "Requisição Rejeitada", que chega como 502 pelo proxy, ou "Serviço indisponível"), o script devolve o motivo e um print em vez de travar; o Saitama responde com o valor da simulação, o link e a chave e avisa o Claudio. Nunca contornar o bloqueio.
 - Instalação: Playwright para Python na mesma versão do Playwright do Node do ambiente (acha o Chromium de /opt/pw-browsers).

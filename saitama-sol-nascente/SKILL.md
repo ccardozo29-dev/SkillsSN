@@ -184,7 +184,7 @@ Só informação, a partir dos XMLs no Drive (`Meu Drive/SolNascente/NFe`, ver `
   3. **Conferir antes de mandar:** abrir a imagem da página (`pdftoppm -r 80 -png`) e conferir receita (1023 ICMS ANTECIPADO ou a que o site mostrar), contribuinte = cliente da nota, "NOTAS FISCAIS" com o número certo, valor igual ao `simulacao[0].total` do script, vencimento e código de barras.
   4. **Responder** com o PDF anexado (`application/pdf`) e no corpo: NF, emitente, cliente, receita, valor a recolher, vencimento / pagamento até, e a linha digitável numa linha sozinha (o QR do Pix está no PDF). O Saitama **não paga** a guia nem dá baixa no SITRAM (botão "Baixa Pagamento": nunca).
   - **Sem lançamento "A Pagar"** (já pago, nota ainda não processada pela SEFAZ, ou sem ICMS antecipado): não gerar nada; responder o que o SITRAM mostrou (totais, situação) e mandar o link e a chave para a pessoa conferir. Mais de 25 lançamentos ou tela diferente do esperado (captcha, login, erro): não insistir; responder com o link e a chave e avisar o Claudio na resposta final.
-  - **Emissão bloqueada pela SEFAZ** (visto em 21/12/2026 na nuvem do Claude: a pesquisa e a simulação funcionam, mas o "Emitir Todos os DAEs" volta com a página "Requisição Rejeitada" do firewall da SEFAZ, que pelo proxy chega como 502 `upstream request failed`; o script devolve `motivo` e `pdf` vazio): não tentar contornar (outro navegador, cabeçalhos, chamadas diretas à API). Responder com o valor e o vencimento que a simulação mostrou (`simulacao`/`lancamentos`, dizendo que é a simulação do SITRAM), o link e a chave, cada um numa linha sozinha, para a pessoa emitir; avisar o Claudio na resposta final com o Suporte ID, se aparecer (o desbloqueio é com seguranca.tic@sefaz.ce.gov.br, e quem pede é a empresa, não o Saitama).
+  - **Emissão recusada** ("Requisição Rejeitada" do firewall da SEFAZ, que pelo proxy chega como 502 `upstream request failed`; o script devolve `motivo` e `pdf` vazio): em 21/12/2026 a causa foi o navegador em UTC (data de pagamento com `+00:00`); com `timezone_id='America/Fortaleza'` no script a emissão funcionou. Se voltar a acontecer com o fuso certo, não tentar contornar (requisições montadas à mão, outros cabeçalhos): responder com o valor e o vencimento da simulação (dizendo que é a simulação do SITRAM), o link e a chave, cada um numa linha sozinha, e avisar o Claudio na resposta final com o Suporte ID, se aparecer.
   - **Site fora do ar ou bloqueado** (403 do proxy, timeout): responder com o link do SITRAM e a chave de acesso, cada um numa linha sozinha, para a pessoa emitir, e citar a falha na resposta final.
   - Várias notas no mesmo e-mail: um DAE por nota, no mesmo `reply`.
   - O Claudio também pode pedir a guia direto numa conversa: mesmo fluxo, entregando o PDF na conversa.
@@ -246,7 +246,10 @@ async def _gerar(chave, destino):
     out = {'chave': chave, 'totais': None, 'lancamentos': [], 'simulacao': None, 'pdf': None}
     async with async_playwright() as p:
         b = await p.chromium.launch(proxy=_proxy())
-        c = await b.new_context(viewport={'width': 1280, 'height': 1000}, accept_downloads=True)
+        # fuso e idioma do Brasil OBRIGATÓRIOS: em UTC (padrão da nuvem) o site manda a data de pagamento
+        # com +00:00 e o firewall da SEFAZ rejeita a emissão ("Requisição Rejeitada" / 502 no proxy)
+        c = await b.new_context(viewport={'width': 1280, 'height': 1000}, accept_downloads=True,
+                                timezone_id='America/Fortaleza', locale='pt-BR')
         pg = await c.new_page()
 
         async def resp(r):
