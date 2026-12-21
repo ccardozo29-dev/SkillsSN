@@ -1,5 +1,9 @@
 # Changelog: saitama-sol-nascente
 
+## v2.8.0 – 21/12/2026
+- Guia de ICMS antecipado do Ceará: pedido de guia de nota para cliente do CE é respondido com o link do SITRAM da SEFAZ-CE (pagamento de ICMS por nota fiscal) e a chave de acesso da NF-e, cada um numa linha sozinha, mais os dados da nota. O Saitama não emite a guia nem calcula o ICMS (o site não abre do ambiente dele); nota de outra UF: responde que a guia é só para o Ceará.
+- "O que o Saitama faz" cita a guia do CE no item de notas fiscais.
+
 ## v2.7.0 – 16/12/2026
 - Exceção nominal à regra de só atender remetentes da empresa: `arthurnunisc@gmail.com` (endereço exato) é atendido como membro da equipe, com as mesmas regras e limites. Variações do endereço não valem; a lista só muda por edição da skill.
 
