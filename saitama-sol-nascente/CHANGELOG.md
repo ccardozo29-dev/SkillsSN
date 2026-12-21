@@ -1,5 +1,9 @@
 # Changelog: saitama-sol-nascente
 
+## v2.9.1 – 21/12/2026
+- `guia_icms_ce.py`: quando o SITRAM não entrega o PDF (firewall da SEFAZ com "Requisição Rejeitada", que chega como 502 pelo proxy, ou "Serviço indisponível"), o script devolve o motivo e um print em vez de travar; o Saitama responde com o valor da simulação, o link e a chave e avisa o Claudio. Nunca contornar o bloqueio.
+- Instalação: Playwright para Python na mesma versão do Playwright do Node do ambiente (acha o Chromium de /opt/pw-browsers).
+
 ## v2.9.0 – 21/12/2026
 - Guia de ICMS antecipado do Ceará passa a ser atribuição do Saitama (pedido do usuário): com o domínio do SITRAM liberado, ele acha a nota (NF, pedido ou cliente), confere o XML (autorizada, destinatário no CE), gera o DAE no SITRAM com o script novo `guia_icms_ce.py` (Playwright: pesquisa a chave, marca os lançamentos "A Pagar", Emitir DAE > Emitir Todos os DAEs), confere o PDF e responde com ele anexado, valor, vencimento e linha digitável. Nunca paga nem dá baixa.
 - Sem lançamento a pagar, site fora do ar ou tela inesperada: responde com o link e a chave para a pessoa emitir e cita na resposta final.

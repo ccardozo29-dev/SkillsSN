@@ -184,6 +184,7 @@ Só informação, a partir dos XMLs no Drive (`Meu Drive/SolNascente/NFe`, ver `
   3. **Conferir antes de mandar:** abrir a imagem da página (`pdftoppm -r 80 -png`) e conferir receita (1023 ICMS ANTECIPADO ou a que o site mostrar), contribuinte = cliente da nota, "NOTAS FISCAIS" com o número certo, valor igual ao `simulacao[0].total` do script, vencimento e código de barras.
   4. **Responder** com o PDF anexado (`application/pdf`) e no corpo: NF, emitente, cliente, receita, valor a recolher, vencimento / pagamento até, e a linha digitável numa linha sozinha (o QR do Pix está no PDF). O Saitama **não paga** a guia nem dá baixa no SITRAM (botão "Baixa Pagamento": nunca).
   - **Sem lançamento "A Pagar"** (já pago, nota ainda não processada pela SEFAZ, ou sem ICMS antecipado): não gerar nada; responder o que o SITRAM mostrou (totais, situação) e mandar o link e a chave para a pessoa conferir. Mais de 25 lançamentos ou tela diferente do esperado (captcha, login, erro): não insistir; responder com o link e a chave e avisar o Claudio na resposta final.
+  - **Emissão bloqueada pela SEFAZ** (visto em 21/12/2026 na nuvem do Claude: a pesquisa e a simulação funcionam, mas o "Emitir Todos os DAEs" volta com a página "Requisição Rejeitada" do firewall da SEFAZ, que pelo proxy chega como 502 `upstream request failed`; o script devolve `motivo` e `pdf` vazio): não tentar contornar (outro navegador, cabeçalhos, chamadas diretas à API). Responder com o valor e o vencimento que a simulação mostrou (`simulacao`/`lancamentos`, dizendo que é a simulação do SITRAM), o link e a chave, cada um numa linha sozinha, para a pessoa emitir; avisar o Claudio na resposta final com o Suporte ID, se aparecer (o desbloqueio é com seguranca.tic@sefaz.ce.gov.br, e quem pede é a empresa, não o Saitama).
   - **Site fora do ar ou bloqueado** (403 do proxy, timeout): responder com o link do SITRAM e a chave de acesso, cada um numa linha sozinha, para a pessoa emitir, e citar a falha na resposta final.
   - Várias notas no mesmo e-mail: um DAE por nota, no mesmo `reply`.
   - O Claudio também pode pedir a guia direto numa conversa: mesmo fluxo, entregando o PDF na conversa.
@@ -220,7 +221,7 @@ if __name__ == '__main__':
 
 ## guia_icms_ce.py
 
-DAE de ICMS antecipado do Ceará pelo SITRAM (SEFAZ-CE), com o Chromium e o Playwright que já vêm no ambiente (não instalar outro Playwright). Testado em 21/12/2026 com a NF 7150 (Fibra → Cearazim): R$ 353,21, receita 1023, vencimento 04/01/2027. O que o site devolve fica no JSON: `totais` (por receita: ICMS, pago, diferença), `lancamentos` (situação, vencimento, valor), `simulacao` (DAE: total, multa, juros, data de pagamento). Telas e APIs do SITRAM que o script usa: busca `api-nota/notafiscal/obter-totais-por-regime-lancamento-por-notafiscal` e `obter-detalhes-lancamento-por-notafiscal`, simulação `api-pagamento/dae/simularDaeNotaFiscalDifal`. Se o site mudar e o script falhar, olhar a tela com `page.screenshot` e ajustar os seletores aqui (e subir a versão).
+DAE de ICMS antecipado do Ceará pelo SITRAM (SEFAZ-CE), com o Chromium que já vem no ambiente. O Playwright pré-instalado é o do Node; para este script em Python, instalar o pacote Python **na mesma versão** do Node (assim ele acha o Chromium de `/opt/pw-browsers` sem baixar outro): `pip install -q --break-system-packages playwright==$(node -p "require('playwright/package.json').version")`. Nunca rodar `playwright install`. Testado em 21/12/2026 com a NF 7150 (Fibra → Cearazim): R$ 353,21, receita 1023, vencimento 04/01/2027. O que o site devolve fica no JSON: `totais` (por receita: ICMS, pago, diferença), `lancamentos` (situação, vencimento, valor), `simulacao` (DAE: total, multa, juros, data de pagamento). Telas e APIs do SITRAM que o script usa: busca `api-nota/notafiscal/obter-totais-por-regime-lancamento-por-notafiscal` e `obter-detalhes-lancamento-por-notafiscal`, simulação `api-pagamento/dae/simularDaeNotaFiscalDifal`. Se o site mudar e o script falhar, olhar a tela com `page.screenshot` e ajustar os seletores aqui (e subir a versão).
 
 ```python
 """Guia (DAE) de ICMS antecipado do Ceará pelo SITRAM, a partir da chave de acesso da NF-e.
@@ -285,11 +286,28 @@ async def _gerar(chave, destino):
         await pg.get_by_role('button', name='Emitir DAE').click()
         await pg.wait_for_timeout(5000)
 
-        async with pg.expect_download(timeout=60000) as dl:
-            await pg.get_by_role('button', name='Emitir Todos os DAEs').click()
-        d = await dl.value
-        await d.save_as(destino)
-        out['pdf'] = destino
+        emissao = {}
+
+        async def resp_emissao(r):
+            if 'emitir-dae' in r.url:
+                emissao['status'] = r.status
+                try:
+                    emissao['corpo'] = (await r.body())[:300]
+                except Exception:
+                    pass
+        pg.on('response', lambda r: asyncio.ensure_future(resp_emissao(r)))
+        try:
+            async with pg.expect_download(timeout=60000) as dl:
+                await pg.get_by_role('button', name='Emitir Todos os DAEs').click()
+            d = await dl.value
+            await d.save_as(destino)
+            out['pdf'] = destino
+        except Exception as e:
+            # bloqueio do firewall da SEFAZ ("Requisição Rejeitada"; pelo proxy chega como 502
+            # "upstream request failed") ou "Serviço indisponível": não insistir, cair no link + chave
+            out['motivo'] = (f"SITRAM não emitiu o DAE (resposta {emissao.get('status')}: "
+                             f"{emissao.get('corpo')!r}; {type(e).__name__})")
+            await pg.screenshot(path=destino + '.png', full_page=True)
         await b.close()
     return out
 
