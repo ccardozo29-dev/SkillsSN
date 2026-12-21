@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v2.9.0 – 21/12/2026
+- Guia de ICMS antecipado do Ceará passa a ser atribuição do Saitama (pedido do usuário): com o domínio do SITRAM liberado, ele acha a nota (NF, pedido ou cliente), confere o XML (autorizada, destinatário no CE), gera o DAE no SITRAM com o script novo `guia_icms_ce.py` (Playwright: pesquisa a chave, marca os lançamentos "A Pagar", Emitir DAE > Emitir Todos os DAEs), confere o PDF e responde com ele anexado, valor, vencimento e linha digitável. Nunca paga nem dá baixa.
+- Sem lançamento a pagar, site fora do ar ou tela inesperada: responde com o link e a chave para a pessoa emitir e cita na resposta final.
+- Testado com a NF 7150 (Fibra → Cearazim): R$ 353,21, receita 1023, vencimento 04/01/2027.
+
 ## v2.8.0 – 21/12/2026
 - Guia de ICMS antecipado do Ceará: pedido de guia de nota para cliente do CE é respondido com o link do SITRAM da SEFAZ-CE (pagamento de ICMS por nota fiscal) e a chave de acesso da NF-e, cada um numa linha sozinha, mais os dados da nota. O Saitama não emite a guia nem calcula o ICMS (o site não abre do ambiente dele); nota de outra UF: responde que a guia é só para o Ceará.
 - "O que o Saitama faz" cita a guia do CE no item de notas fiscais.
