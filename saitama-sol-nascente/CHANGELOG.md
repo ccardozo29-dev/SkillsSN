@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v2.10.0 – 21/12/2026
+- Guia de ICMS antecipado de **Alagoas e Rio Grande do Norte** (regra do usuário): o Saitama não emite; responde com os dados da nota, o link do site da SEFAZ da UF, a chave de acesso (cada um numa linha sozinha) e o passo a passo para o solicitante emitir. AL: Cobrança DF-e (reCAPTCHA para quem não está logado; a empresa não tem login). RN: UVT, ICMS antecipado (site não aceita conexão de fora do Brasil). Não tentar abrir os sites nem contornar o reCAPTCHA ou o bloqueio.
+- Nota de outra UF (fora de CE, AL e RN): responde que só trata a guia dessas três.
+- "O que o Saitama faz" cita AL e RN.
+
 ## v2.9.2 – 21/12/2026
 - `guia_icms_ce.py`: navegador com fuso `America/Fortaleza` e idioma pt-BR. Em UTC (padrão da nuvem) o SITRAM mandava a data de pagamento com +00:00 e o firewall da SEFAZ rejeitava a emissão; com o fuso do Brasil o DAE da NF 7150 saiu certo (R$ 353,21, vencimento 04/01/2027). A v2.9.1 tinha atribuído a falha a um bloqueio do ambiente: corrigido.
 
