@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v2.11.0 – 22/12/2026
+- Guia de ICMS antecipado de **Pernambuco** (instruções do usuário): em PE a antecipação sai pelo Extrato Fronteiras, consultado pela inscrição estadual do destinatário no e-fisco (certificado digital ou gov.br do contador ou sócio). O Saitama não emite: responde com os dados da nota, o link do Portal de Atendimento da SEFAZ-PE, a inscrição estadual do destinatário (`dest/IE`), a chave de acesso e o passo a passo (Antecipação (Fronteiras) e Extrato DIFAL > Consultas, Pagamentos e Contestações; e-fisco > Itens em Destaque > Extrato Contribuinte – CONTESTAÇÃO > inscrição estadual > EXTRATO/DAE). Nunca pede login, senha ou certificado.
+- Nota de outra UF (fora de CE, AL, RN e PE): responde que só trata a guia dessas quatro.
+- "O que o Saitama faz" cita PE.
+
 ## v2.10.0 – 21/12/2026
 - Guia de ICMS antecipado de **Alagoas e Rio Grande do Norte** (regra do usuário): o Saitama não emite; responde com os dados da nota, o link do site da SEFAZ da UF, a chave de acesso (cada um numa linha sozinha) e o passo a passo para o solicitante emitir. AL: Cobrança DF-e (reCAPTCHA para quem não está logado; a empresa não tem login). RN: UVT, ICMS antecipado (site não aceita conexão de fora do Brasil). Não tentar abrir os sites nem contornar o reCAPTCHA ou o bloqueio.
 - Nota de outra UF (fora de CE, AL e RN): responde que só trata a guia dessas três.
