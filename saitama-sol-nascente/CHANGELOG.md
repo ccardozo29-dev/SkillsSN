@@ -1,5 +1,10 @@
 # Changelog: saitama-sol-nascente
 
+## v2.12.0 – 23/12/2026
+- Frete ligado aos **Correios** (skill nova `frete-correios-sol-nascente`): toda cotação de frete, avulsa, por pedido ou dentro de um orçamento, é feita nos Correios (SEDEX e PAC contrato) **e** na Braspress, e a resposta apresenta as duas opções com valor da transportadora, valor ao cliente (+20%) e prazo (regra do usuário, 23/12/2026). Mesma estimativa de peso e caixas para as duas.
+- Se uma das cotações falhar ou não se aplicar (caixa acima de 30 kg nos Correios), manda a outra e diz por quê.
+- Credenciais `CORREIOS_*` na preparação; "O que o Saitama faz" e a descrição atualizados.
+
 ## v2.11.0 – 22/12/2026
 - Guia de ICMS antecipado de **Pernambuco** (instruções do usuário): em PE a antecipação sai pelo Extrato Fronteiras, consultado pela inscrição estadual do destinatário no e-fisco (certificado digital ou gov.br do contador ou sócio). O Saitama não emite: responde com os dados da nota, o link do Portal de Atendimento da SEFAZ-PE, a inscrição estadual do destinatário (`dest/IE`), a chave de acesso e o passo a passo (Antecipação (Fronteiras) e Extrato DIFAL > Consultas, Pagamentos e Contestações; e-fisco > Itens em Destaque > Extrato Contribuinte – CONTESTAÇÃO > inscrição estadual > EXTRATO/DAE). Nunca pede login, senha ou certificado.
 - Nota de outra UF (fora de CE, AL, RN e PE): responde que só trata a guia dessas quatro.
