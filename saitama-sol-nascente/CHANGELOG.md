@@ -1,5 +1,9 @@
 # Changelog: saitama-sol-nascente
 
+## v2.13.0 – 24/12/2026
+- Consulta ao Gmail para cumprir um pedido (regra do usuário): se o que falta pode estar nos e-mails da conta, o Saitama procura e lê, sem pedir autorização, também nos pedidos do WhatsApp. Só leitura e só o necessário; não responde, marca nem apaga esses e-mails.
+- Passo a passo para achar e enviar a fatura da Braspress de um cliente, conferindo se o CT-e é de ida ou de volta (caso WA-261224-0655).
+
 ## v2.12.0 – 23/12/2026
 - Frete ligado aos **Correios** (skill nova `frete-correios-sol-nascente`): toda cotação de frete, avulsa, por pedido ou dentro de um orçamento, é feita nos Correios (SEDEX e PAC contrato) **e** na Braspress, e a resposta apresenta as duas opções com valor da transportadora, valor ao cliente (+20%) e prazo (regra do usuário, 23/12/2026). Mesma estimativa de peso e caixas para as duas.
 - Se uma das cotações falhar ou não se aplicar (caixa acima de 30 kg nos Correios), manda a outra e diz por quê.
