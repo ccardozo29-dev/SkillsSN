@@ -1,6 +1,6 @@
 ---
 name: conferencia-nfe-sol-nascente
-description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, IBS/CBS, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota; e para a auditoria periódica das faturas dos pedidos faturados (terças e sextas, relatório com reincidências).
+description: Use para conferir as NF-e emitidas pela Sol Nascente Papéis e pela Fibra Papéis contra o pedido do TeamDesk (cliente, itens, preços, frete CIF/FOB, transportadora, peso, IBS/CBS, duplicatas × faturas/boletos), seja na varredura automática do Google Drive (de hora em hora, com e-mail por nota) ou quando o usuário enviar um XML de nota; e para a auditoria periódica das faturas dos pedidos faturados (terças e sextas, relatório com reincidências e exceções pedidas pela equipe, que contam como OK).
 ---
 
 # Conferência de NF-e: Sol Nascente Papéis
@@ -73,15 +73,28 @@ O que confere (script `auditoria_faturas.py`, no fim desta skill; agrupa os pedi
 - banco emissor conforme "Faturar por" (FIBRA → BB - FIBRA; Sol Nascente → BB - MATRIZ); condição com RECIBO → emissor RECIBO;
 - número de parcela repetido, vencimento vazio ou antes do faturamento, fatura sem o número da NF;
 - vencimentos × condição (folga de 3 dias; vale qualquer condição dos pedidos da nota; Aniger: OC em 35 dias e fatura em 28 é o acordo; valor abaixo de R$ 100 em parcela única é aceito);
-- pedidos com total zero (amostra, reposição, estoque) ficam fora.
+- pedidos com total zero (amostra, reposição, estoque) ficam fora;
+- **exceções pedidas pela equipe** ficam fora (ver abaixo).
+
+**Exceções (situações a ignorar)** (regra do usuário, 25/12/2026; caso NF 7162 e 7163, JM Gerenciadora de Hotelaria Guaratuba, pagamento no embarque): alguém da equipe pode pedir que uma situação seja ignorada, por qualquer motivo (acordo com o cliente, pagamento combinado fora do sistema, caso já resolvido por fora). A situação ignorada **passa a contar como OK**: não entra nas pendências, não é "já reportado e não corrigido", não entra na seção manual de "fora da janela" e não vira "corrigido". Aparece só numa linha cinza no fim do relatório, "Ignorados a pedido (contam como OK)", com o motivo, quem pediu e a data, para ninguém esquecer que existe a exceção.
+- Ficam no Drive, na mesma pasta `Auditoria-Faturas`, em `AAAA-MM-DD Auditoria faturas - excecoes.json`. O conector não edita arquivos: cada mudança publica um arquivo **novo com a lista inteira** (a anterior mais a nova); vale o mais novo. Formato:
+  ```json
+  {"excecoes": [
+    {"nf": "7163", "tipo": "", "ref": "", "motivo": "pagamento no embarque combinado com o cliente",
+     "pedido_por": "claudio.cardozo@solnascentepapeis.com", "data": "25/12/2026"}
+  ]}
+  ```
+  `nf` = número da nota (vale também quando ela vem junto com outra, como 21085/21086). `tipo` e `ref` vazios = **a nota inteira** ("ignora essa NF"); `tipo` preenchido = só aquele problema da nota (`sem_fatura`, `pagto_sem_registro`, `soma`, `emissor`, `prazo`, `parcela_repetida`, `sem_vencimento`, `vencimento_antes`, `numero_fatura`, `antecipado_com_fatura`, `sem_nf`), quando o pedido for só sobre ele ("ignora o prazo da NF 7100"); `ref` = só aquela fatura.
+  - Quem registra: o próprio usuário numa conversa ou o Saitama, quando alguém da equipe responde ao relatório pedindo para ignorar (skill `saitama-sol-nascente`, "Pedido para ignorar uma situação da auditoria"). Nada muda no TeamDesk.
+  - Para desfazer, publicar uma lista nova sem a exceção.
 
 Histórico entre rodadas: pasta do Drive `SolNascente/Auditoria-Faturas` (id `1D51BQ3QhwogdkoHtAO0HtHR9mf276Avp`). Cada rodada publica `AAAA-MM-DD Auditoria faturas - estado.json` (lista dos problemas com `id`, data do primeiro reporte e nº de relatórios) e `AAAA-MM-DD Auditoria faturas.md` (o relatório). O conector não edita arquivos: sempre um arquivo novo por rodada.
 
 Rotina:
 1. Preparação normal (teamdesk.py + TEAMDESK_TOKEN) e salve o bloco `auditoria_faturas.py` no diretório de trabalho.
-2. Estado anterior: `search_files` com `parentId = '1D51BQ3QhwogdkoHtAO0HtHR9mf276Avp' and title contains 'estado.json'`, `orderBy: modifiedTime desc`; baixe o mais novo com `download_file_content` e salve como `anterior.json`. Nenhum: primeira rodada, rode sem `--anterior`.
-3. `python3 auditoria_faturas.py --dias 10 [--anterior anterior.json] --estado estado.json --html relatorio.html --texto relatorio.txt` (a última linha traz `ASSUNTO: ...`).
-4. Revise os ❌ e ⚠️ (falso alarme evidente: confira no TeamDesk e ajuste o relatório, dizendo o que mudou na resposta final).
+2. Estado anterior: `search_files` com `parentId = '1D51BQ3QhwogdkoHtAO0HtHR9mf276Avp' and title contains 'estado.json'`, `orderBy: modifiedTime desc`; baixe o mais novo com `download_file_content` e salve como `anterior.json`. Nenhum: primeira rodada, rode sem `--anterior`. Do mesmo jeito, o `excecoes.json` mais novo (`title contains 'excecoes.json'`), salvo como `excecoes.json`; nenhum: rode sem `--excecoes`.
+3. `python3 auditoria_faturas.py --dias 10 [--anterior anterior.json] [--excecoes excecoes.json] --estado estado.json --html relatorio.html --texto relatorio.txt` (a última linha traz `ASSUNTO: ...`).
+4. Revise os ❌ e ⚠️ (falso alarme evidente: confira no TeamDesk e ajuste o relatório, dizendo o que mudou na resposta final). Se acrescentar à mão algum problema que já saiu da janela ("já reportado e não corrigido – fora da janela"), **não inclua os que estão nas exceções**.
 5. E-mail **único**: Gmail `send_message`, `to: ["claudio@solnascentepapeis.com"]`, `cc: ["mirian.silva@solnascentepapeis.com"]`, `subject` = o ASSUNTO, `htmlBody` = relatorio.html, `body` = relatorio.txt. Mande mesmo quando estiver tudo OK (assunto "... / TUDO OK").
 6. Só depois do e-mail enviado, publique na pasta `Auditoria-Faturas` o `estado.json` (`contentMimeType: application/json`) e o relatório em texto (`text/markdown`), ambos com `disableConversionToGoogleType: true`. Se o e-mail falhar, não publique o estado (a próxima rodada compara com o último relatório que de fato saiu).
 7. Resposta final: o assunto e uma linha por pendência, reincidentes primeiro.
@@ -1625,7 +1638,7 @@ if __name__ == '__main__':
 #!/usr/bin/env python3
 """Auditoria das faturas (boletos) dos pedidos faturados nos últimos N dias (TeamDesk, banco 72265).
 
-Uso: python3 auditoria_faturas.py [--dias 10] [--anterior estado_anterior.json]
+Uso: python3 auditoria_faturas.py [--dias 10] [--anterior estado_anterior.json] [--excecoes excecoes.json]
                                    --estado estado.json --html relatorio.html --texto relatorio.txt
 Requer teamdesk.py (skill teamdesk-sol-nascente) no mesmo diretório e TEAMDESK_TOKEN no ambiente.
 Só lê o TeamDesk. Imprime o assunto do e-mail na última linha (ASSUNTO: ...).
@@ -1692,7 +1705,25 @@ def empresa(fp):
             return k
 
 
-def auditar(dias, agora):
+def carregar_excecoes(caminho):
+    """Lista de exceções (situações que o usuário mandou ignorar: passam a contar como OK).
+    Formato: {"excecoes": [{"nf": "7163", "tipo": "", "ref": "", "motivo": "...", "pedido_por": "...", "data": "25/12/2026"}]}
+    tipo/ref vazios = a nota inteira; tipo = só aquele problema (ex. "pagto_sem_registro"); ref = só aquela fatura."""
+    if not caminho:
+        return []
+    return [e for e in json.load(open(caminho, encoding='utf-8')).get('excecoes', []) if str(e.get('nf') or '').strip()]
+
+
+def excecao_de(prob_id, excecoes):
+    """Exceção que cobre o problema 'NF|tipo|ref' (NF pode ser '21085/21086'), ou None."""
+    nf, tipo, ref = (prob_id.split('|') + ['', ''])[:3]
+    for e in excecoes:
+        if str(e['nf']).strip() in nf.split('/') and (not e.get('tipo') or e['tipo'] == tipo) \
+                and (not e.get('ref') or str(e['ref']) == ref):
+            return e
+
+
+def auditar(dias, agora, excecoes=()):
     hoje = agora.date()
     peds = td.consultar('Pedido', COLS_P, filtro=f'[Faturado em]>=Today()-Days({dias})')
     peds = [p for p in peds if (p.get('Situação') or '') != 'CANCELADO']
@@ -1709,7 +1740,7 @@ def auditar(dias, agora):
         k = tuple(nfs(p.get('Nota Fiscal')))
         grupos[k if k and k != ('0',) else ('SEM NF', p['Pedido #'])].append(p)
 
-    problemas, info, ok = [], [], 0
+    problemas, info, ignorados, ok = [], [], [], 0
     for chave, ps in grupos.items():
         ids = [p['Pedido #'] for p in ps]
         curtos = ', '.join(i.split('-')[-1] for i in ids)
@@ -1788,16 +1819,23 @@ def auditar(dias, agora):
                 else:
                     add('⚠️', 'prazo', f'Vencimentos em {"/".join(map(str, venc_dias))} dias, '
                         f'condição "{" / ".join(conds)}".')
+        for a in list(achados):
+            e = excecao_de(a['id'], excecoes)
+            if e:                       # exceção pedida pelo usuário: conta como OK, só listada à parte
+                achados.remove(a)
+                ignorados.append(dict(a, motivo=e.get('motivo', ''), pedido_por=e.get('pedido_por', ''),
+                                      data_excecao=e.get('data', '')))
         if achados:
             problemas += achados
         else:
             ok += 1
-    return problemas, info, ok, len(grupos)
+    return problemas, info, ignorados, ok, len(grupos)
 
 
-def comparar(problemas, anterior, hoje):
-    """Marca reincidentes e lista os que sumiram (corrigidos)."""
-    ant = {p['id']: p for p in (anterior or {}).get('problemas', [])}
+def comparar(problemas, anterior, hoje, excecoes=()):
+    """Marca reincidentes e lista os que sumiram (corrigidos). Problema do estado anterior coberto por
+    exceção sai do histórico: não vira "corrigido" nem "já reportado"."""
+    ant = {p['id']: p for p in (anterior or {}).get('problemas', []) if not excecao_de(p['id'], excecoes)}
     for p in problemas:
         a = ant.get(p['id'])
         if a:
@@ -1812,7 +1850,7 @@ def comparar(problemas, anterior, hoje):
     return corrigidos
 
 
-def montar(problemas, info, corrigidos, ok, total, dias, hoje, nfs_auditadas):
+def montar(problemas, info, corrigidos, ok, total, dias, hoje, nfs_auditadas, ignorados=()):
     reinc = [p for p in problemas if p['vezes'] > 1]
     novos = [p for p in problemas if p['vezes'] == 1]
     ordem = {'❌': 0, '⚠️': 1}
@@ -1850,6 +1888,14 @@ def montar(problemas, info, corrigidos, ok, total, dias, hoje, nfs_auditadas):
     if info:
         h.append('<h3>Aguardando faturas (ainda no prazo)</h3><ul>' +
                  ''.join(f"<li>NF {esc(i['nf'])} – {esc(i['cliente'][:40])} (pedidos {esc(i['pedidos'])}): {esc(i['texto'])}</li>" for i in info) + '</ul>')
+    if ignorados:
+        vistos = {}
+        for g in ignorados:
+            vistos.setdefault(g['nf'], g)
+        h.append('<h3>Ignorados a pedido (contam como OK)</h3><ul style="color:#666">' +
+                 ''.join(f"<li>NF {esc(g['nf'])} – {esc(g['cliente'][:40])}: {esc(g['motivo'] or 'sem motivo informado')} "
+                         f"(pedido por {esc(g['pedido_por'] or '?')} em {esc(g['data_excecao'] or '?')})</li>"
+                         for g in vistos.values()) + '</ul>')
     h.append('<p style="color:#666;font-size:12px">Regras: pago antecipado + faturas = total do pedido (centavos, até R$ 1,00, são OK); '
              'banco emissor conforme "Faturar por" (FIBRA → BB - FIBRA; Sol Nascente → BB - MATRIZ; condição com RECIBO → RECIBO); '
              'parcelas sem número repetido; vencimentos conforme a condição (folga de 3 dias; Aniger: OC 35 dias, fatura 28). '
@@ -1861,6 +1907,10 @@ def montar(problemas, info, corrigidos, ok, total, dias, hoje, nfs_auditadas):
         txt.append('')
     txt.append('PENDÊNCIAS NOVAS:')
     txt += [f"{p['nivel']} NF {p['nf']} ({p['cliente'][:30]}, pedidos {p['pedidos']}): {p['texto']}" for p in novos] or ['Nenhuma.']
+    if ignorados:
+        txt += ['', 'IGNORADOS A PEDIDO (contam como OK):']
+        txt += sorted({f"NF {g['nf']} ({g['cliente'][:30]}): {g['motivo'] or 'sem motivo informado'} – "
+                       f"pedido por {g['pedido_por'] or '?'} em {g['data_excecao'] or '?'}" for g in ignorados})
     return assunto, '\n'.join(h), '\n'.join(txt)
 
 
@@ -1868,6 +1918,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dias', type=int, default=10)
     ap.add_argument('--anterior')
+    ap.add_argument('--excecoes')
     ap.add_argument('--estado', required=True)
     ap.add_argument('--html', required=True)
     ap.add_argument('--texto', required=True)
@@ -1875,10 +1926,11 @@ def main():
     agora = datetime.now(BRT)
     hoje = agora.date()
     anterior = json.load(open(a.anterior)) if a.anterior else None
-    problemas, info, ok, total = auditar(a.dias, agora)
-    corrigidos = comparar(problemas, anterior, hoje)
+    excecoes = carregar_excecoes(a.excecoes)
+    problemas, info, ignorados, ok, total = auditar(a.dias, agora, excecoes)
+    corrigidos = comparar(problemas, anterior, hoje, excecoes)
     # "corrigido" só para NF ainda dentro da janela (a que saiu da janela não é listada)
-    assunto, htm, txt = montar(problemas, info, corrigidos, ok, total, a.dias, hoje, _nfs_janela(a.dias))
+    assunto, htm, txt = montar(problemas, info, corrigidos, ok, total, a.dias, hoje, _nfs_janela(a.dias), ignorados)
     json.dump(dict(data=hoje.isoformat(), dias=a.dias, problemas=problemas), open(a.estado, 'w'), ensure_ascii=False, indent=1)
     open(a.html, 'w').write(htm)
     open(a.texto, 'w').write(txt)

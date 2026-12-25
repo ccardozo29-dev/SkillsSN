@@ -1,5 +1,8 @@
 # Changelog: conferencia-nfe-sol-nascente
 
+## 1.14.0 (25/12/2026)
+- Auditoria das faturas: exceções pedidas pela equipe (regra do usuário; caso NF 7162 e 7163, JM Gerenciadora de Hotelaria Guaratuba). A situação ignorada passa a contar como OK: sai das pendências, do "já reportado e não corrigido" e da seção "fora da janela", e aparece só numa linha cinza "Ignorados a pedido", com motivo, quem pediu e data. Lista em `Auditoria faturas - excecoes.json` na pasta `Auditoria-Faturas` do Drive (um arquivo novo com a lista inteira a cada mudança); vale para a nota inteira ou só para um tipo de problema. Novo parâmetro `--excecoes` no `auditoria_faturas.py`.
+
 ## 1.13.0 (17/12/2026)
 - Nova rotina "Auditoria periódica das faturas" (terças e sextas, 11h): pedidos faturados nos últimos 10 dias, agrupados por NF, com as regras de faturas (soma com tolerância de R$ 1,00, banco emissor e RECIBO, parcela repetida, vencimentos × condição, nota sem fatura depois do prazo). Um relatório por e-mail para claudio@solnascentepapeis.com com cópia para mirian.silva@solnascentepapeis.com. Histórico em `SolNascente/Auditoria-Faturas` no Drive: problema que já saiu num relatório anterior e continua aparecendo vai destacado como "já reportado e não corrigido", com a data do primeiro reporte; o que sumiu aparece como corrigido. Script `auditoria_faturas.py` no fim da skill.
 
